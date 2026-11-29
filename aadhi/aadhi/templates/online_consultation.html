@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Online Consultation – MediGuide AI{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1"><i class="bi bi-camera-video text-primary me-2"></i>Online Consultation Request</h2>
+    <p class="text-muted mb-0">Request a sample online consultation, track request status, and preview the video integration placeholder.</p>
+</div>
+
+<div class="row g-4">
+    <!-- Request Form -->
+    <div class="col-lg-5">
+        <div class="mg-card p-4">
+            <h5 class="fw-bold mb-3">Request an Online Slot</h5>
+            <form method="POST" action="{{ url_for('online_consultation') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="mb-3">
+                    <label for="doctorSelect" class="form-label fw-semibold">Select Doctor (Sample Directory) *</label>
+                    <select class="form-select" id="doctorSelect" name="doctor_id" required>
+                        <option value="">Choose a doctor...</option>
+                        {% for doc in doctors %}
+                        <option value="{{ doc.id }}" {% if preselected_doctor_id == doc.id %}selected{% endif %}>
+                            {{ doc.name }} — {{ doc.specialization }} ({{ doc.city }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label for="preferredDate" class="form-label fw-semibold">Preferred Date *</label>
+                        <input type="date" class="form-control" id="preferredDate" name="preferred_date" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="preferredSlot" class="form-label fw-semibold">Preferred Slot *</label>
+                        <select class="form-select" id="preferredSlot" name="preferred_slot" required>
+                            <option value="10:00 AM - 10:30 AM">10:00 AM - 10:30 AM</option>
+                            <option value="11:30 AM - 12:00 PM">11:30 AM - 12:00 PM</option>
+                            <option value="03:00 PM - 03:30 PM">03:00 PM - 03:30 PM</option>
+                            <option value="05:30 PM - 06:00 PM">05:30 PM - 06:00 PM</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="symptomsSummary" class="form-label fw-semibold">Symptoms / Reason for Consultation *</label>
+                    <textarea class="form-control" id="symptomsSummary" name="symptoms_summary" rows="3" placeholder="Briefly describe what you want to discuss..." required></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label for="consultNotes" class="form-label fw-semibold">Additional Notes (Optional)</label>
+                    <input type="text" class="form-control" id="consultNotes" name="notes" placeholder="e.g., Lab report uploaded earlier">
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold">
+                    <i class="bi bi-send me-1"></i> Submit Consultation Request
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Consultation Status & Video Integration Placeholder -->
+    <div class="col-lg-7">
+        <div class="mg-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Your Online Consultation Requests</h5>
+                <span class="badge badge-soft-blue rounded-pill">Prototype Status Tracker</span>
+            </div>
+
+            {% if consultations %}
+                {% for c in consultations %}
+                <div class="border rounded-4 p-3 mb-3 bg-light-subtle">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <h6 class="fw-bold mb-0">{{ c.doctor_name }}</h6>
+                            <div class="small text-muted">{{ c.specialization }} • {{ c.hospital_clinic }}</div>
+                        </div>
+                        {% if c.status == 'Cancelled' %}
+                            <span class="badge badge-soft-red rounded-pill">{{ c.status }}</span>
+                        {% elif 'Scheduled' in c.status %}
+                            <span class="badge badge-soft-green rounded-pill">{{ c.status }}</span>
+                        {% else %}
+                            <span class="badge badge-soft-amber rounded-pill">{{ c.status }}</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="small mb-2">
+                        <strong>Date & Slot:</strong> {{ c.preferred_date }} ({{ c.preferred_slot }})<br>
+                        <strong>Room Code:</strong> <code>{{ c.meeting_room_code }}</code><br>
+                        <strong>Reason:</strong> {{ c.symptoms_summary }}
+                    </div>
+
+                    {% if c.status != 'Cancelled' %}
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-primary rounded-pill px-3"
+                            data-open-video-room="true"
+                            data-room-code="{{ c.meeting_room_code }}"
+                            data-doctor-name="{{ c.doctor_name }}"
+                            data-slot-info="{{ c.preferred_date }} • {{ c.preferred_slot }}"
+                        >
+                            <i class="bi bi-camera-video me-1"></i> Launch Video Placeholder
+                        </button>
+
+                        {% if c.status != 'Scheduled (Demo)' %}
+                        <form method="POST" action="{{ url_for('consultation_action', consult_id=c.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="confirm_demo">
+                            <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-3">
+                                Simulate Confirmation
+                            </button>
+                        </form>
+                        {% endif %}
+
+                        <form method="POST" action="{{ url_for('consultation_action', consult_id=c.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="cancel">
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                                Cancel
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-camera-video fs-1 d-block mb-2 text-primary"></i>
+                    No online consultation requests yet. Submit the form on the left to test the workflow.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Video Consultation Integration Placeholder Modal -->
+<div class="modal fade" id="videoPlaceholderModal" tabindex="-1" aria-labelledby="videoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title fw-bold" id="videoModalLabel">
+                        <i class="bi bi-camera-video-fill text-primary me-2"></i>Video Consultation Integration Placeholder
+                    </h5>
+                    <div class="small text-muted">
+                        Room: <code id="modalRoomCode">MG-DEMO</code> • <span id="modalSlotInfo"></span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mg-video-stage mb-3">
+                    <i class="bi bi-person-video3 fs-1 mb-2"></i>
+                    <h5 class="fw-bold mb-1" id="modalDoctorName">Sample Doctor</h5>
+                    <p class="small text-light opacity-75 text-center mb-0" style="max-width: 440px;">
+                        This is a simulated telehealth video stage placeholder. A production deployment would connect WebRTC / Zoom / Jitsi / Twilio Video SDK here.
+                    </p>
+                    <div class="mg-video-self-preview">
+                        <i class="bi bi-person-circle fs-4 mb-1"></i>
+                        <span id="camPreviewStatus">Camera Preview (Simulated)</span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" id="toggleMicBtn" class="btn btn-outline-light bg-dark rounded-pill px-3">
+                        <i class="bi bi-mic-fill me-1"></i> Mic On (Demo)
+                    </button>
+                    <button type="button" id="toggleCamBtn" class="btn btn-outline-light bg-dark rounded-pill px-3">
+                        <i class="bi bi-camera-video-fill me-1"></i> Camera On (Demo)
+                    </button>
+                    <button type="button" class="btn btn-danger rounded-pill px-4" data-bs-dismiss="modal">
+                        <i class="bi bi-telephone-x-fill me-1"></i> Leave Demo Room
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

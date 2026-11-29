@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}User Profile – MediGuide AI{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1"><i class="bi bi-person-circle text-primary me-2"></i>My Profile</h2>
+    <p class="text-muted mb-0">Manage your personal details, optional health background notes, and account password.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="mg-card p-4">
+            <h5 class="fw-bold mb-3">Personal & Health Profile</h5>
+            <form method="POST" action="{{ url_for('profile') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="form_type" value="profile">
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="profName" class="form-label fw-semibold">Full Name *</label>
+                        <input type="text" class="form-control" id="profName" name="full_name" value="{{ current_user.full_name }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Email Address</label>
+                        <input type="email" class="form-control" value="{{ current_user.email }}" disabled>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="profPhone" class="form-label fw-semibold">Phone</label>
+                        <input type="text" class="form-control" id="profPhone" name="phone" value="{{ current_user.phone or '' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="profCity" class="form-label fw-semibold">City</label>
+                        <input type="text" class="form-control" id="profCity" name="city" value="{{ current_user.city or '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="profAge" class="form-label fw-semibold">Age</label>
+                        <input type="number" min="1" max="120" class="form-control" id="profAge" name="age" value="{{ current_user.age or '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="profGender" class="form-label fw-semibold">Gender</label>
+                        <select class="form-select" id="profGender" name="gender">
+                            <option value="">Select</option>
+                            {% for g_opt in ['Female', 'Male', 'Other', 'Prefer not to say'] %}
+                                <option value="{{ g_opt }}" {% if current_user.gender == g_opt %}selected{% endif %}>{{ g_opt }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="profBlood" class="form-label fw-semibold">Blood Group</label>
+                        <select class="form-select" id="profBlood" name="blood_group">
+                            <option value="">Select</option>
+                            {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
+                                <option value="{{ bg }}" {% if current_user.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label for="profAllergies" class="form-label fw-semibold">Known Allergies (Optional)</label>
+                        <input type="text" class="form-control" id="profAllergies" name="allergies" value="{{ current_user.allergies or '' }}" placeholder="e.g., Pollen, Penicillin, None">
+                    </div>
+                    <div class="col-12">
+                        <label for="profNotes" class="form-label fw-semibold">Personal Health Notes (Optional)</label>
+                        <textarea class="form-control" id="profNotes" name="medical_notes" rows="3">{{ current_user.medical_notes or '' }}</textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary rounded-pill px-4 mt-4 fw-semibold">
+                    Save Profile Changes
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="mg-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">Change Password</h5>
+            <form method="POST" action="{{ url_for('profile') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="form_type" value="password">
+
+                <div class="mb-3">
+                    <label for="curPw" class="form-label fw-semibold">Current Password</label>
+                    <input type="password" class="form-control" id="curPw" name="current_password" required>
+                </div>
+                <div class="mb-3">
+                    <label for="newPw" class="form-label fw-semibold">New Password (min 8 chars)</label>
+                    <input type="password" class="form-control" id="newPw" name="new_password" minlength="8" required>
+                </div>
+                <div class="mb-3">
+                    <label for="confNewPw" class="form-label fw-semibold">Confirm New Password</label>
+                    <input type="password" class="form-control" id="confNewPw" name="confirm_new_password" minlength="8" required>
+                </div>
+                <button type="submit" class="btn btn-outline-primary rounded-pill px-4 fw-semibold">
+                    Update Password
+                </button>
+            </form>
+        </div>
+
+        <div class="mg-card p-4 bg-light">
+            <h6 class="fw-bold">Account Summary</h6>
+            <p class="small text-muted mb-1"><strong>Account Created:</strong> {{ current_user.created_at }}</p>
+            <p class="small text-muted mb-0">Passwords are stored securely using salted cryptographic hashing.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

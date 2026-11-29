@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – MediGuide AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Hello, {{ current_user.full_name }}</h2>
+        <p class="text-muted mb-0">Manage your educational health reviews, sample lab reports, and consultation requests.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('symptom_checker') }}" class="btn btn-primary rounded-pill px-3">
+            <i class="bi bi-activity me-1"></i> Symptom Checker
+        </a>
+        <a href="{{ url_for('lab_report_analysis') }}" class="btn btn-outline-primary rounded-pill px-3 bg-white">
+            <i class="bi bi-upload me-1"></i> Analyze Lab Report
+        </a>
+    </div>
+</div>
+
+<!-- Summary Metric Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="mg-card p-4 d-flex align-items-center gap-3">
+            <div class="mg-icon-box"><i class="bi bi-file-earmark-medical"></i></div>
+            <div>
+                <div class="fs-3 fw-bold">{{ stats.reports }}</div>
+                <div class="text-muted small">Saved Lab Reports</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="mg-card p-4 d-flex align-items-center gap-3">
+            <div class="mg-icon-box"><i class="bi bi-camera-video"></i></div>
+            <div>
+                <div class="fs-3 fw-bold">{{ stats.consultations }}</div>
+                <div class="text-muted small">Online Consultations (Demo)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="mg-card p-4 d-flex align-items-center gap-3">
+            <div class="mg-icon-box"><i class="bi bi-calendar2-check"></i></div>
+            <div>
+                <div class="fs-3 fw-bold">{{ stats.appointments }}</div>
+                <div class="text-muted small">Offline Appointments (Demo)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Access Navigation -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <a href="{{ url_for('doctor_finder') }}" class="mg-card mg-card-hover p-3 d-block text-decoration-none text-dark text-center">
+            <i class="bi bi-geo-alt fs-3 text-primary d-block mb-1"></i>
+            <div class="fw-semibold">Doctor Finder</div>
+            <div class="small text-muted">Browse sample clinics</div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{{ url_for('online_consultation') }}" class="mg-card mg-card-hover p-3 d-block text-decoration-none text-dark text-center">
+            <i class="bi bi-camera-video fs-3 text-primary d-block mb-1"></i>
+            <div class="fw-semibold">Online Consult</div>
+            <div class="small text-muted">Request video slot</div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{{ url_for('offline_appointment') }}" class="mg-card mg-card-hover p-3 d-block text-decoration-none text-dark text-center">
+            <i class="bi bi-hospital fs-3 text-primary d-block mb-1"></i>
+            <div class="fw-semibold">Offline Visit</div>
+            <div class="small text-muted">Book clinic slot</div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{{ url_for('profile') }}" class="mg-card mg-card-hover p-3 d-block text-decoration-none text-dark text-center">
+            <i class="bi bi-person-gear fs-3 text-primary d-block mb-1"></i>
+            <div class="fw-semibold">My Profile</div>
+            <div class="small text-muted">Update health info</div>
+        </a>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="mg-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Recent Lab Reports</h5>
+                <a href="{{ url_for('lab_report_analysis') }}" class="small text-decoration-none">View all</a>
+            </div>
+            {% if recent_reports %}
+                {% for r in recent_reports %}
+                <div class="border-bottom pb-2 mb-2">
+                    <a href="{{ url_for('lab_report_analysis', view=r.id) }}" class="fw-semibold text-decoration-none d-block">{{ r.report_title }}</a>
+                    <div class="d-flex justify-content-between align-items-center small text-muted mt-1">
+                        <span>{{ r.uploaded_at[:10] }}</span>
+                        {% if r.has_abnormal %}
+                            <span class="badge badge-soft-amber">Review Recommended</span>
+                        {% else %}
+                            <span class="badge badge-soft-green">Within Range</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted small mb-0">No saved reports yet. Try analyzing a sample lab report!</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="mg-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Online Consultations</h5>
+                <a href="{{ url_for('online_consultation') }}" class="small text-decoration-none">Manage</a>
+            </div>
+            {% if recent_consultations %}
+                {% for c in recent_consultations %}
+                <div class="border-bottom pb-2 mb-2">
+                    <div class="fw-semibold">{{ c.doctor_name }}</div>
+                    <div class="small text-muted">{{ c.preferred_date }} • {{ c.preferred_slot }}</div>
+                    <span class="badge badge-soft-blue mt-1">{{ c.status }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted small mb-0">No online consultation requests yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="mg-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Offline Appointments</h5>
+                <a href="{{ url_for('offline_appointment') }}" class="small text-decoration-none">Manage</a>
+            </div>
+            {% if recent_appointments %}
+                {% for a in recent_appointments %}
+                <div class="border-bottom pb-2 mb-2">
+                    <div class="fw-semibold">{{ a.clinic_name }}</div>
+                    <div class="small text-muted">{{ a.doctor_name }} • {{ a.preferred_date }} at {{ a.preferred_time }}</div>
+                    <span class="badge badge-soft-green mt-1">{{ a.status }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted small mb-0">No offline clinic appointments booked yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}MediGuide AI – Home{% endblock %}
+
+{% block content %}
+<!-- Welcome Hero Section -->
+<section class="mg-hero p-4 p-lg-5 mb-5">
+    <div class="row align-items-center gy-4">
+        <div class="col-lg-7">
+            <span class="mg-hero-pill mb-3">
+                <i class="bi bi-shield-check"></i> Educational Smart Healthcare Assistant
+            </span>
+            <h1 class="display-5 fw-bold mb-3">
+                Understand Health Information Clearly with <span class="text-primary">MediGuide AI</span>
+            </h1>
+            <p class="lead text-secondary mb-4">
+                Explore educational symptom guidance, review sample lab reports in plain language, locate nearby sample clinics, and test online or offline consultation workflows in one clean portal.
+            </p>
+
+            <!-- Search Bar -->
+            <form action="{{ url_for('search') }}" method="GET" class="mb-4">
+                <div class="input-group input-group-lg shadow-sm rounded-pill overflow-hidden bg-white border">
+                    <span class="input-group-text bg-white border-0 ps-4 text-primary">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input
+                        type="text"
+                        name="q"
+                        class="form-control border-0 shadow-none"
+                        placeholder="Search symptoms, health topics, or sample doctors (e.g., fever, cardiologist, Bengaluru)..."
+                        aria-label="Search health topics or doctors"
+                    >
+                    <button class="btn btn-primary px-4 fw-semibold" type="submit">Search</button>
+                </div>
+            </form>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('symptom_checker') }}" class="btn btn-primary btn-lg rounded-pill px-4">
+                    <i class="bi bi-activity me-2"></i>Check Symptoms
+                </a>
+                <a href="{{ url_for('lab_report_analysis') }}" class="btn btn-outline-primary btn-lg rounded-pill px-4 bg-white">
+                    <i class="bi bi-file-earmark-medical me-2"></i>Analyze Sample Lab Report
+                </a>
+                {% if not current_user %}
+                    <a href="{{ url_for('register') }}" class="btn btn-light btn-lg rounded-pill px-4 border">
+                        Create Free Account
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="mg-card p-4 bg-white">
+                <h5 class="fw-bold mb-3 text-primary"><i class="bi bi-clipboard2-pulse me-2"></i>Quick Prototype Overview</h5>
+                <div class="row g-3 text-center mb-3">
+                    <div class="col-6">
+                        <div class="p-3 rounded-3 bg-light border">
+                            <div class="fs-3 fw-bold text-primary">{{ symptom_count }}</div>
+                            <div class="small text-muted">Guided Symptoms</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-3 rounded-3 bg-light border">
+                            <div class="fs-3 fw-bold text-primary">{{ doctor_count }}</div>
+                            <div class="small text-muted">Sample Directory Clinics</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="alert alert-info mb-0 small rounded-3">
+                    <i class="bi bi-exclamation-circle me-1"></i>
+                    <strong>Reminder:</strong> All AI outputs, sample lab interpretations, and doctor listings are educational demonstrations—always consult a licensed physician for medical care.
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Feature Cards -->
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Core Features</h2>
+            <p class="text-muted mb-0">Explore every module of the MediGuide AI healthcare assistance workflow.</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-6 col-lg-4">
+            <div class="mg-card mg-card-hover p-4 h-100 d-flex flex-column">
+                <div class="mg-icon-box mb-3"><i class="bi bi-cpu"></i></div>
+                <h5 class="fw-bold">AI Symptom Checker</h5>
+                <p class="text-muted flex-grow-1">
+                    Enter or select symptoms to review educational health possibilities, self-care guidance, and red-flag warnings.
+                </p>
+                <a href="{{ url_for('symptom_checker') }}" class="btn btn-outline-primary rounded-pill align-self-start">
+                    Open Symptom Checker <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="mg-card mg-card-hover p-4 h-100 d-flex flex-column">
+                <div class="mg-icon-box mb-3"><i class="bi bi-file-earmark-bar-graph"></i></div>
+                <h5 class="fw-bold">Lab Report Analysis</h5>
+                <p class="text-muted flex-grow-1">
+                    Upload or load a sample blood report to extract test values, compare reference ranges, and read plain-English notes.
+                </p>
+                <a href="{{ url_for('lab_report_analysis') }}" class="btn btn-outline-primary rounded-pill align-self-start">
+                    Review Lab Reports <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="mg-card mg-card-hover p-4 h-100 d-flex flex-column">
+                <div class="mg-icon-box mb-3"><i class="bi bi-geo-alt"></i></div>
+                <h5 class="fw-bold">Doctor Finder</h5>
+                <p class="text-muted flex-grow-1">
+                    Search sample clinics by city or specialization, inspect consultation options, and preview locations with Google Maps.
+                </p>
+                <a href="{{ url_for('doctor_finder') }}" class="btn btn-outline-primary rounded-pill align-self-start">
+                    Find Sample Doctors <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-6">
+            <div class="mg-card mg-card-hover p-4 h-100 d-flex flex-column">
+                <div class="mg-icon-box mb-3"><i class="bi bi-camera-video"></i></div>
+                <h5 class="fw-bold">Online Consultation</h5>
+                <p class="text-muted flex-grow-1">
+                    Request an online consultation with preferred date and slot, track request status, and preview the video consultation integration placeholder.
+                </p>
+                <a href="{{ url_for('online_consultation') }}" class="btn btn-outline-primary rounded-pill align-self-start">
+                    Request Online Consult <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-6">
+            <div class="mg-card mg-card-hover p-4 h-100 d-flex flex-column">
+                <div class="mg-icon-box mb-3"><i class="bi bi-hospital"></i></div>
+                <h5 class="fw-bold">Offline Clinic Appointment</h5>
+                <p class="text-muted flex-grow-1">
+                    Browse sample hospitals and clinics, choose a convenient date and time, and manage your demonstration appointment schedule.
+                </p>
+                <a href="{{ url_for('offline_appointment') }}" class="btn btn-outline-primary rounded-pill align-self-start">
+                    Book Clinic Visit <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Educational Health Topics Preview -->
+<section>
+    <h3 class="fw-bold mb-3">Sample Health Information Topics</h3>
+    <div class="row g-3">
+        {% for topic in health_topics %}
+        <div class="col-md-6">
+            <div class="mg-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h6 class="fw-bold mb-0">{{ topic.condition_name }}</h6>
+                    <span class="badge badge-soft-blue rounded-pill">{{ topic.category }}</span>
+                </div>
+                <p class="small text-muted mb-2">{{ topic.summary }}</p>
+                <div class="small text-primary fw-medium">
+                    <i class="bi bi-person-badge me-1"></i> Typical Specialist: {{ topic.recommended_specialist }}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Offline Clinic Appointment – MediGuide AI{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1"><i class="bi bi-hospital text-primary me-2"></i>Offline Clinic Appointment</h2>
+    <p class="text-muted mb-0">Find sample hospitals and clinics, choose your preferred date and time, and manage demonstration bookings.</p>
+</div>
+
+<div class="row g-4">
+    <!-- Clinic Filter & Booking Form -->
+    <div class="col-lg-5">
+        <div class="mg-card p-4 mb-3">
+            <form method="GET" action="{{ url_for('offline_appointment') }}" class="row g-2 align-items-end">
+                <div class="col-8">
+                    <label for="cityFilterSelect" class="form-label fw-semibold small">Filter Sample Clinics by City</label>
+                    <select class="form-select form-select-sm" id="cityFilterSelect" name="city">
+                        <option value="">All Cities</option>
+                        {% for c in cities %}
+                            <option value="{{ c }}" {% if city_filter|lower == c|lower %}selected{% endif %}>{{ c }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-4">
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100 rounded-pill">Apply</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="mg-card p-4">
+            <h5 class="fw-bold mb-3">Book In-Person Visit (Demo)</h5>
+            <form method="POST" action="{{ url_for('offline_appointment') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="mb-3">
+                    <label for="clinicDoctorSelect" class="form-label fw-semibold">Select Sample Clinic & Doctor *</label>
+                    <select class="form-select" id="clinicDoctorSelect" name="doctor_id" required>
+                        <option value="">Choose a clinic...</option>
+                        {% for doc in doctors %}
+                        <option value="{{ doc.id }}" {% if preselected_doctor_id == doc.id %}selected{% endif %}>
+                            {{ doc.hospital_clinic }} ({{ doc.city }}) — {{ doc.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label for="apptDate" class="form-label fw-semibold">Preferred Date *</label>
+                        <input type="date" class="form-control" id="apptDate" name="preferred_date" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="apptTime" class="form-label fw-semibold">Preferred Time *</label>
+                        <select class="form-select" id="apptTime" name="preferred_time" required>
+                            <option value="09:30 AM">09:30 AM</option>
+                            <option value="11:00 AM">11:00 AM</option>
+                            <option value="02:30 PM">02:30 PM</option>
+                            <option value="05:00 PM">05:00 PM</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="visitReason" class="form-label fw-semibold">Reason for Visit *</label>
+                    <textarea class="form-control" id="visitReason" name="reason" rows="3" placeholder="e.g., Routine health checkup or follow-up on sample lab report" required></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold">
+                    <i class="bi bi-calendar-check me-1"></i> Confirm Demo Appointment
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Booked Appointments List -->
+    <div class="col-lg-7">
+        <div class="mg-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Your Offline Appointments</h5>
+                <span class="badge badge-soft-blue rounded-pill">Educational Demo</span>
+            </div>
+
+            {% if appointments %}
+                {% for a in appointments %}
+                <div class="border rounded-4 p-3 mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <h6 class="fw-bold mb-0">{{ a.clinic_name }}</h6>
+                            <div class="small text-primary fw-medium">{{ a.doctor_name }} ({{ a.specialization }})</div>
+                        </div>
+                        {% if a.status == 'Cancelled' %}
+                            <span class="badge badge-soft-red rounded-pill">{{ a.status }}</span>
+                        {% else %}
+                            <span class="badge badge-soft-green rounded-pill">{{ a.status }}</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="small text-muted mb-2">
+                        <div><i class="bi bi-geo-alt me-1 text-primary"></i> {{ a.clinic_address }}</div>
+                        <div><i class="bi bi-calendar-event me-1 text-primary"></i> {{ a.preferred_date }} at {{ a.preferred_time }}</div>
+                        <div><i class="bi bi-telephone me-1 text-primary"></i> {{ a.clinic_phone }}</div>
+                        <div><i class="bi bi-card-text me-1 text-primary"></i> Reason: {{ a.reason }}</div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <a
+                            href="https://www.google.com/maps/search/?api=1&query={{ a.latitude }},{{ a.longitude }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="btn btn-sm btn-outline-primary rounded-pill"
+                        >
+                            <i class="bi bi-map me-1"></i> Directions
+                        </a>
+                        {% if a.status != 'Cancelled' %}
+                        <form method="POST" action="{{ url_for('cancel_appointment', appt_id=a.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Cancel Appointment</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-calendar2-x fs-1 d-block mb-2 text-primary"></i>
+                    No offline clinic appointments booked yet.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

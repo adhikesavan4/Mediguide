@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Doctor Finder – MediGuide AI{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1"><i class="bi bi-geo-alt text-primary me-2"></i>Doctor & Clinic Finder</h2>
+    <p class="text-muted mb-0">Search sample clinic directory entries by city, specialization, or consultation mode.</p>
+</div>
+
+<div class="alert alert-secondary rounded-4 small mb-4">
+    <i class="bi bi-info-circle me-1"></i>
+    <strong>Sample Directory Notice:</strong> The doctors and clinics listed below are <strong>sample demonstration entries</strong> for educational prototype testing—not real practicing providers or verified clinic listings.
+</div>
+
+<!-- Filter Bar -->
+<div class="mg-card p-4 mb-4">
+    <form method="GET" action="{{ url_for('doctor_finder') }}" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label for="locationInput" class="form-label fw-semibold">Location / City</label>
+            <input type="text" class="form-control" id="locationInput" name="location" value="{{ filters.location }}" placeholder="e.g., Bengaluru, Mumbai, Delhi..." list="citySuggestions">
+            <datalist id="citySuggestions">
+                {% for city in cities %}
+                    <option value="{{ city }}">
+                {% endfor %}
+            </datalist>
+        </div>
+        <div class="col-md-3">
+            <label for="specSelect" class="form-label fw-semibold">Specialization</label>
+            <select class="form-select" id="specSelect" name="specialization">
+                <option value="">All Specializations</option>
+                {% for spec in specializations %}
+                    <option value="{{ spec }}" {% if filters.specialization|lower == spec|lower %}selected{% endif %}>{{ spec }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="modeSelect" class="form-label fw-semibold">Consultation Mode</label>
+            <select class="form-select" id="modeSelect" name="mode">
+                <option value="">Online & Offline</option>
+                <option value="Online" {% if filters.mode == 'Online' %}selected{% endif %}>Online Available</option>
+                <option value="Offline" {% if filters.mode == 'Offline' %}selected{% endif %}>Offline Clinic Visit</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold">Filter</button>
+            <a href="{{ url_for('doctor_finder') }}" class="btn btn-outline-secondary rounded-pill" title="Reset filters"><i class="bi bi-arrow-counterclockwise"></i></a>
+        </div>
+    </form>
+</div>
+
+<div class="row g-4">
+    <!-- Doctor Cards -->
+    <div class="col-lg-7">
+        {% if doctors %}
+            <div class="row g-3">
+                {% for doc in doctors %}
+                <div class="col-12">
+                    <div class="mg-card p-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <span class="badge badge-soft-blue rounded-pill mb-1">{{ doc.specialization }}</span>
+                                <h5 class="fw-bold mb-0">{{ doc.name }}</h5>
+                                <div class="text-primary small fw-semibold">{{ doc.hospital_clinic }}</div>
+                            </div>
+                            <span class="badge bg-light text-dark border rounded-pill">
+                                <i class="bi bi-laptop me-1"></i> {{ doc.consultation_modes }}
+                            </span>
+                        </div>
+
+                        <div class="small text-muted mb-3">
+                            <div><i class="bi bi-geo-alt me-1 text-primary"></i> {{ doc.address }}, {{ doc.city }}</div>
+                            <div><i class="bi bi-telephone me-1 text-primary"></i> {{ doc.phone }} &nbsp;|&nbsp; <i class="bi bi-envelope me-1 text-primary"></i> {{ doc.email }}</div>
+                            <div><i class="bi bi-clock me-1 text-primary"></i> {{ doc.available_days }} ({{ doc.timings }})</div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            {% if 'online' in doc.consultation_modes|lower %}
+                            <a href="{{ url_for('online_consultation', doctor_id=doc.id) }}" class="btn btn-sm btn-primary rounded-pill px-3">
+                                <i class="bi bi-camera-video me-1"></i> Request Online Consult
+                            </a>
+                            {% endif %}
+                            {% if 'offline' in doc.consultation_modes|lower %}
+                            <a href="{{ url_for('offline_appointment', doctor_id=doc.id) }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                <i class="bi bi-calendar-plus me-1"></i> Book Clinic Visit
+                            </a>
+                            {% endif %}
+                            <a
+                                href="https://www.google.com/maps/search/?api=1&query={{ doc.latitude }},{{ doc.longitude }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="btn btn-sm btn-light border rounded-pill px-3"
+                            >
+                                <i class="bi bi-map me-1"></i> View on Google Maps
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="mg-card p-5 text-center">
+                <i class="bi bi-search fs-1 text-muted d-block mb-2"></i>
+                <h5 class="fw-bold">No Sample Doctors Match Your Filters</h5>
+                <p class="small text-muted mb-3">Try clearing filters or searching another city such as Bengaluru, Mumbai, Delhi, Chennai, or Hyderabad.</p>
+                <a href="{{ url_for('doctor_finder') }}" class="btn btn-outline-primary rounded-pill">Show All Sample Doctors</a>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Google Maps Integration Panel -->
+    <div class="col-lg-5">
+        <div class="mg-card p-4 sticky-top" style="top: 84px;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-map text-primary me-2"></i>Clinic Map Preview</h5>
+                {% if google_maps_api_key %}
+                    <span class="badge badge-soft-green rounded-pill">Google Maps API Active</span>
+                {% else %}
+                    <span class="badge badge-soft-blue rounded-pill">Demo Map Mode</span>
+                {% endif %}
+            </div>
+
+            {% if google_maps_api_key %}
+                <div
+                    id="googleMapCanvas"
+                    class="mg-map-box mb-3"
+                    data-doctors='{{ doctors_map_data | tojson }}'
+                ></div>
+            {% else %}
+                <div class="mg-map-box p-4 d-flex flex-column justify-content-between mb-3">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 text-primary fw-bold mb-2">
+                            <i class="bi bi-pin-map-fill fs-4"></i>
+                            <span>Google Maps Integration Ready</span>
+                        </div>
+                        <p class="small text-muted mb-3">
+                            Set the <code>GOOGLE_MAPS_API_KEY</code> environment variable to render an embedded interactive Google Map. Without an API key, sample clinic coordinates and direct Google Maps links are shown below.
+                        </p>
+                    </div>
+                    <div class="bg-white rounded-3 p-3 border small" style="max-height: 190px; overflow-y: auto;">
+                        {% for d in doctors_map_data %}
+                        <div class="d-flex justify-content-between align-items-center {% if not loop.last %}border-bottom pb-2 mb-2{% endif %}">
+                            <div>
+                                <div class="fw-semibold">{{ d.hospital_clinic }}</div>
+                                <div class="text-muted">{{ d.city }} ({{ d.lat }}, {{ d.lng }})</div>
+                            </div>
+                            <a href="https://www.google.com/maps/search/?api=1&query={{ d.lat }},{{ d.lng }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill">
+                                Open
+                            </a>
+                        </div>
+                        {% else %}
+                        <div class="text-muted">No clinic coordinates to preview.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="small text-muted">
+                Tip: Click <strong>View on Google Maps</strong> on any card to open clinic coordinates directly in Google Maps.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if google_maps_api_key %}
+<script async defer src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initMediGuideMap"></script>
+{% endif %}
+{% endblock %}

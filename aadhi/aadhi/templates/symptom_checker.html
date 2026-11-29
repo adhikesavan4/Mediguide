@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}AI Symptom Checker – MediGuide AI{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1"><i class="bi bi-cpu text-primary me-2"></i>Educational AI Symptom Checker</h2>
+    <p class="text-muted mb-0">Select symptoms from the checklist below and/or describe how you are feeling to view general educational health information.</p>
+</div>
+
+<div class="alert alert-warning border-warning-subtle rounded-4 shadow-sm mb-4">
+    <div class="d-flex align-items-start gap-2">
+        <i class="bi bi-exclamation-triangle-fill fs-5 text-warning-emphasis mt-1"></i>
+        <div>
+            <strong>Not a Medical Diagnosis:</strong> MediGuide AI's symptom checker is an educational information prototype only. It cannot diagnose conditions or replace an evaluation by a licensed physician. If you experience severe symptoms or an emergency, seek immediate medical care.
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Input Form -->
+    <div class="col-lg-6">
+        <div class="mg-card p-4">
+            <form method="POST" action="{{ url_for('symptom_checker') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="mb-4">
+                    <label for="freeTextSymptoms" class="form-label fw-bold">1. Describe Your Symptoms (Optional)</label>
+                    <textarea
+                        class="form-control"
+                        id="freeTextSymptoms"
+                        name="free_text"
+                        rows="3"
+                        placeholder="e.g., I have had a mild fever, sore throat, and body aches since yesterday..."
+                    >{{ free_text }}</textarea>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label fw-bold mb-0">2. Select Symptoms from List</label>
+                    <span class="badge badge-soft-blue rounded-pill"><span id="selectedSymptomCount">0</span> selected</span>
+                </div>
+                <p class="small text-muted mb-3">Red-bordered chips represent symptoms that may require urgent medical attention.</p>
+
+                {% for category, sym_list in grouped_symptoms.items() %}
+                <div class="mb-3">
+                    <div class="small fw-bold text-primary text-uppercase mb-2">{{ category }}</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for sym in sym_list %}
+                            {% set sym_id = "sym_" ~ sym.id %}
+                            <input
+                                type="checkbox"
+                                class="symptom-chip-input {% if sym.is_emergency_flag %}symptom-chip-emergency{% endif %}"
+                                id="{{ sym_id }}"
+                                name="symptoms"
+                                value="{{ sym.name }}"
+                                {% if sym.name in selected_symptoms %}checked{% endif %}
+                            >
+                            <label class="symptom-chip-label" for="{{ sym_id }}" title="{{ sym.description }}">
+                                {% if sym.is_emergency_flag %}
+                                    <i class="bi bi-exclamation-circle text-danger"></i>
+                                {% endif %}
+                                {{ sym.name }}
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                        <i class="bi bi-search-heart me-1"></i> Analyze Symptoms
+                    </button>
+                    <button type="button" id="clearSymptomsBtn" class="btn btn-outline-secondary rounded-pill px-3">
+                        Clear
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Results Column -->
+    <div class="col-lg-6">
+        {% if analysis %}
+            {% if analysis.emergency_warning %}
+            <div class="alert alert-danger rounded-4 shadow-sm mb-3">
+                <h5 class="fw-bold mb-1"><i class="bi bi-telephone-outbound-fill me-2"></i>Urgent Medical Attention Recommended</h5>
+                <p class="mb-2">{{ analysis.general_advice }}</p>
+                <div class="small">
+                    <strong>Triggered by:</strong> {{ analysis.emergency_reasons | join(', ') }}
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-info rounded-4 shadow-sm mb-3">
+                <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1"></i> Educational Summary</div>
+                <p class="mb-0 small">{{ analysis.general_advice }}</p>
+            </div>
+            {% endif %}
+
+            {% if analysis.matches %}
+                <h5 class="fw-bold mb-3">Possible Educational Health Topics</h5>
+                {% for m in analysis.matches %}
+                <div class="mg-card p-4 mb-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <h6 class="fw-bold mb-0">{{ m.condition_name }}</h6>
+                            <span class="small text-muted">{{ m.category }}</span>
+                        </div>
+                        <span class="badge badge-soft-blue rounded-pill">{{ m.relevance_label }} ({{ m.score }}%)</span>
+                    </div>
+
+                    <p class="small mb-2">{{ m.summary }}</p>
+
+                    <div class="small mb-2">
+                        <strong>Matched cues:</strong>
+                        {% for item in m.matched_items %}
+                            <span class="badge bg-light text-dark border me-1">{{ item }}</span>
+                        {% endfor %}
+                    </div>
+
+                    <div class="p-2 rounded-3 bg-light border small mb-2">
+                        <strong>General Self-Care Education:</strong> {{ m.self_care_tips }}
+                    </div>
+                    <div class="p-2 rounded-3 bg-warning-subtle border border-warning-subtle small mb-3">
+                        <strong>When to See a Doctor:</strong> {{ m.when_to_see_doctor }}
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span class="small text-muted">{{ m.disclaimer }}</span>
+                        <a href="{{ url_for('doctor_finder', specialization=m.recommended_specialist) }}" class="btn btn-sm btn-outline-primary rounded-pill">
+                            Find {{ m.recommended_specialist }}
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="mg-card p-4 text-center">
+                    <i class="bi bi-journal-text fs-1 text-primary d-block mb-2"></i>
+                    <h6 class="fw-bold">No Direct Sample Match Found</h6>
+                    <p class="small text-muted mb-3">{{ analysis.general_advice }}</p>
+                    <a href="{{ url_for('doctor_finder') }}" class="btn btn-primary btn-sm rounded-pill px-3">Find a Qualified Doctor</a>
+                </div>
+            {% endif %}
+
+            <div class="mg-card p-3 mt-3 bg-light">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="small fw-semibold">Need professional guidance?</span>
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('online_consultation') }}" class="btn btn-sm btn-primary rounded-pill">Request Online Consult</a>
+                        <a href="{{ url_for('offline_appointment') }}" class="btn btn-sm btn-outline-primary rounded-pill bg-white">Book Clinic Visit</a>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="mg-card p-5 text-center h-100 d-flex flex-column justify-content-center">
+                <div class="mg-icon-box mx-auto mb-3"><i class="bi bi-heart-pulse"></i></div>
+                <h5 class="fw-bold">Ready for Educational Guidance</h5>
+                <p class="text-muted small mb-0">
+                    Choose symptoms on the left or describe what you are experiencing, then click <strong>Analyze Symptoms</strong> to review educational possibilities and next steps.
+                </p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

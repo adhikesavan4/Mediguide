@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Lab Report Analysis – MediGuide AI{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1"><i class="bi bi-file-earmark-bar-graph text-primary me-2"></i>Sample Lab Report Analysis</h2>
+    <p class="text-muted mb-0">Upload a sample blood test report (.txt, .csv, .json, .pdf), paste lab values, or load a built-in educational sample report.</p>
+</div>
+
+<div class="alert alert-info rounded-4 shadow-sm mb-4">
+    <i class="bi bi-info-circle-fill me-2"></i>
+    <strong>Educational Explanation Only:</strong> Reference ranges vary across laboratories, age groups, and clinical contexts. Always discuss any abnormal or concerning lab results with a qualified doctor.
+</div>
+
+<div class="row g-4">
+    <!-- Upload / Input Column -->
+    <div class="col-lg-5">
+        <div class="mg-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">1. Load a Sample Report or Upload File</h5>
+
+            <div class="mb-3">
+                <div class="small fw-semibold text-muted mb-2">Quick-Load Educational Sample Reports:</div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-sample-report="cbc_glucose">
+                        Sample CBC & Glucose
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-sample-report="lipid_liver">
+                        Sample Lipid & Liver
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-sample-report="thyroid_vitamins">
+                        Sample Thyroid & Vitamins
+                    </button>
+                </div>
+            </div>
+
+            <form method="POST" action="{{ url_for('lab_report_analysis') }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="mb-3">
+                    <label for="reportTitleInput" class="form-label fw-semibold">Report Title</label>
+                    <input type="text" class="form-control" id="reportTitleInput" name="report_title" value="{{ report_title }}" placeholder="e.g., Sample Blood Panel">
+                </div>
+
+                <div class="mb-3">
+                    <label for="labFileInput" class="form-label fw-semibold">Upload Report File (.txt, .csv, .json, .pdf)</label>
+                    <input type="file" class="form-control" id="labFileInput" name="lab_file" accept=".txt,.csv,.json,.pdf">
+                </div>
+
+                <div class="mb-3">
+                    <label for="rawLabTextInput" class="form-label fw-semibold">Or Paste Lab Report Values</label>
+                    <textarea
+                        class="form-control font-monospace small"
+                        id="rawLabTextInput"
+                        name="raw_text"
+                        rows="7"
+                        placeholder="Hemoglobin: 11.4 g/dL&#10;Fasting Blood Glucose: 114 mg/dL&#10;Total Cholesterol: 224 mg/dL"
+                    >{{ raw_text_input }}</textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold">
+                    <i class="bi bi-magic me-1"></i> Extract & Explain Values
+                </button>
+            </form>
+        </div>
+
+        {% if current_user and saved_reports %}
+        <div class="mg-card p-4">
+            <h6 class="fw-bold mb-3">Your Saved Lab Reviews</h6>
+            {% for r in saved_reports %}
+            <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+                <div>
+                    <a href="{{ url_for('lab_report_analysis', view=r.id) }}" class="fw-semibold text-decoration-none">{{ r.report_title }}</a>
+                    <div class="small text-muted">{{ r.file_name }} • {{ r.uploaded_at[:10] }}</div>
+                </div>
+                <form method="POST" action="{{ url_for('delete_lab_report', report_id=r.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill" title="Delete report">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Parsed Output Column -->
+    <div class="col-lg-7">
+        {% if parsed_report %}
+            <div class="mg-card p-4 mb-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h5 class="fw-bold mb-0">{{ report_title or 'Lab Report Breakdown' }}</h5>
+                    {% if parsed_report.has_abnormal %}
+                        <span class="badge badge-soft-amber rounded-pill px-3 py-2">
+                            <i class="bi bi-exclamation-triangle me-1"></i> Discuss Abnormal Values with a Doctor
+                        </span>
+                    {% else %}
+                        <span class="badge badge-soft-green rounded-pill px-3 py-2">
+                            <i class="bi bi-check-circle me-1"></i> Within Educational Reference Range
+                        </span>
+                    {% endif %}
+                </div>
+
+                <p class="small text-muted mb-3">{{ parsed_report.summary_notes }}</p>
+
+                {% if parsed_report.results %}
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Test Name</th>
+                                <th>Value</th>
+                                <th>Reference Range</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in parsed_report.results %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ item.test_name }}</div>
+                                    <div class="small text-muted">{{ item.simple_explanation }}</div>
+                                </td>
+                                <td class="fw-bold">{{ item.value }} <span class="small fw-normal text-muted">{{ item.unit }}</span></td>
+                                <td class="small">{{ item.reference_range }}</td>
+                                <td>
+                                    {% if item.status == 'Normal' %}
+                                        <span class="badge badge-soft-green rounded-pill">Normal</span>
+                                    {% elif item.status == 'High' %}
+                                        <span class="badge badge-soft-red rounded-pill">High</span>
+                                    {% else %}
+                                        <span class="badge badge-soft-amber rounded-pill">Low</span>
+                                    {% endif %}
+                                    <div class="small text-muted mt-1">{{ item.interpretation_note }}</div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-warning mb-0">
+                    No recognizable test values were found. Try using a format like <code>Hemoglobin: 13.5 g/dL</code> or loading one of the sample reports.
+                </div>
+                {% endif %}
+
+                {% if parsed_report.has_abnormal %}
+                <div class="alert alert-warning mt-3 mb-0">
+                    <strong>Doctor Follow-Up Recommended:</strong> One or more extracted values fell outside typical adult reference ranges. Please schedule a consultation with a qualified physician to interpret these results properly.
+                    <div class="mt-2">
+                        <a href="{{ url_for('doctor_finder') }}" class="btn btn-sm btn-primary rounded-pill me-2">Find a Doctor</a>
+                        <a href="{{ url_for('online_consultation') }}" class="btn btn-sm btn-outline-primary rounded-pill bg-white">Request Online Consult</a>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="mg-card p-5 text-center mb-4">
+                <div class="mg-icon-box mx-auto mb-3"><i class="bi bi-clipboard-data"></i></div>
+                <h5 class="fw-bold">Simple Lab Terminology Explainer</h5>
+                <p class="text-muted small mb-3">
+                    Click one of the sample buttons on the left or upload a lab report file to see extracted test values, reference ranges, and easy-to-read explanations.
+                </p>
+            </div>
+        {% endif %}
+
+        <!-- Educational Reference Glossary -->
+        <div class="mg-card p-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-book me-2 text-primary"></i>Common Blood Test Glossary (Educational)</h6>
+            <div class="row g-2 small">
+                {% for g_item in glossary[:8] %}
+                <div class="col-md-6">
+                    <div class="p-2 rounded-3 bg-light border h-100">
+                        <div class="fw-semibold">{{ g_item.canonical_name }} <span class="text-muted">({{ g_item.low }}–{{ g_item.high }} {{ g_item.unit }})</span></div>
+                        <div class="text-muted">{{ g_item.simple_explanation }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

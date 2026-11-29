@@ -1,0 +1,8 @@
+SAMPLE EDUCATIONAL LAB REPORT (NOT REAL PATIENT DATA)
+Hemoglobin: 11.2 g/dL
+WBC Count: 7800 cells/uL
+RBC Count: 4.1 million/uL
+Platelets: 245000 cells/uL
+Fasting Blood Glucose: 118 mg/dL
+HbA1c: 6.0 %
+Creatinine: 0.9 mg/dL

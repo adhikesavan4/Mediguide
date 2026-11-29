@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Search Results – MediGuide AI{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold">Search Results{% if query %} for "{{ query }}"{% endif %}</h2>
+    <form action="{{ url_for('search') }}" method="GET" class="mt-3" style="max-width: 650px;">
+        <div class="input-group">
+            <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search symptoms, conditions, or sample doctors...">
+            <button class="btn btn-primary" type="submit"><i class="bi bi-search me-1"></i> Search</button>
+        </div>
+    </form>
+</div>
+
+{% if not query %}
+    <div class="mg-card p-4 text-center text-muted">
+        Enter a keyword such as <strong>fever</strong>, <strong>cholesterol</strong>, <strong>cardiologist</strong>, or <strong>Bengaluru</strong> to search.
+    </div>
+{% else %}
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="mg-card p-4 h-100">
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-journal-medical me-2"></i>Health Information ({{ conditions|length }})</h5>
+                {% if conditions %}
+                    {% for c in conditions %}
+                    <div class="border-bottom pb-3 mb-3">
+                        <div class="d-flex justify-content-between">
+                            <h6 class="fw-bold mb-1">{{ c.condition_name }}</h6>
+                            <span class="badge badge-soft-blue rounded-pill">{{ c.category }}</span>
+                        </div>
+                        <p class="small text-muted mb-1">{{ c.summary }}</p>
+                        <a href="{{ url_for('symptom_checker') }}" class="small text-decoration-none fw-semibold">Check in Symptom Checker →</a>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted small mb-0">No matching educational health topics found.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="mg-card p-4 mb-4">
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-list-check me-2"></i>Symptoms ({{ symptoms|length }})</h5>
+                {% if symptoms %}
+                    {% for s in symptoms %}
+                    <div class="mb-2">
+                        <span class="badge badge-soft-blue me-1">{{ s.category }}</span>
+                        <strong>{{ s.name }}</strong> — <span class="small text-muted">{{ s.description }}</span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted small mb-0">No matching symptoms found.</p>
+                {% endif %}
+            </div>
+
+            <div class="mg-card p-4">
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-hospital me-2"></i>Sample Directory Doctors ({{ doctors|length }})</h5>
+                {% if doctors %}
+                    {% for d in doctors %}
+                    <div class="border-bottom pb-2 mb-2">
+                        <div class="fw-bold">{{ d.name }}</div>
+                        <div class="small text-muted">{{ d.specialization }} • {{ d.hospital_clinic }}, {{ d.city }}</div>
+                        <a href="{{ url_for('doctor_finder', location=d.city) }}" class="small text-decoration-none">View in Doctor Finder →</a>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted small mb-0">No matching sample doctors found.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,231 @@
+/* MediGuide AI - White & Light Blue Professional Healthcare Theme */
+
+:root {
+    --mg-bg: #f5f9ff;
+    --mg-surface: #ffffff;
+    --mg-primary: #0d6efd;
+    --mg-primary-dark: #0a58ca;
+    --mg-light-blue: #e8f2ff;
+    --mg-soft-border: #d7e7fb;
+    --mg-text: #1b2b44;
+    --mg-muted: #5c6f8a;
+    --mg-accent-teal: #0ea5a4;
+}
+
+body {
+    background-color: var(--mg-bg);
+    color: var(--mg-text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1 0 auto;
+}
+
+/* Navbar */
+.mg-navbar {
+    background-color: var(--mg-surface);
+    border-bottom: 1px solid var(--mg-soft-border);
+    box-shadow: 0 2px 10px rgba(13, 110, 253, 0.06);
+}
+
+.mg-brand-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0d6efd, #38bdf8);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    box-shadow: 0 4px 10px rgba(13, 110, 253, 0.25);
+}
+
+.mg-nav-link {
+    color: var(--mg-text);
+    font-weight: 500;
+    border-radius: 8px;
+    padding: 0.45rem 0.75rem !important;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.mg-nav-link:hover,
+.mg-nav-link.active {
+    background-color: var(--mg-light-blue);
+    color: var(--mg-primary);
+}
+
+/* Educational Notice Bar */
+.mg-disclaimer-bar {
+    background-color: #eef6ff;
+    border-bottom: 1px solid var(--mg-soft-border);
+    color: #27496d;
+    font-size: 0.875rem;
+}
+
+/* Hero Section */
+.mg-hero {
+    background: linear-gradient(135deg, #ffffff 0%, #e8f3ff 65%, #d9ecff 100%);
+    border: 1px solid var(--mg-soft-border);
+    border-radius: 20px;
+    box-shadow: 0 12px 30px rgba(13, 110, 253, 0.08);
+}
+
+.mg-hero-pill {
+    background-color: #ffffff;
+    border: 1px solid var(--mg-soft-border);
+    color: var(--mg-primary);
+    font-weight: 600;
+    font-size: 0.82rem;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+/* Cards */
+.mg-card {
+    background-color: var(--mg-surface);
+    border: 1px solid var(--mg-soft-border);
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(15, 52, 96, 0.04);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mg-card-hover:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 24px rgba(13, 110, 253, 0.12);
+}
+
+.mg-icon-box {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    background-color: var(--mg-light-blue);
+    color: var(--mg-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+}
+
+/* Symptom Checkboxes as Interactive Chips */
+.symptom-chip-input {
+    display: none;
+}
+
+.symptom-chip-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--mg-soft-border);
+    background-color: #ffffff;
+    color: var(--mg-text);
+    font-size: 0.9rem;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s ease;
+}
+
+.symptom-chip-label:hover {
+    border-color: var(--mg-primary);
+    background-color: #f0f7ff;
+}
+
+.symptom-chip-input:checked + .symptom-chip-label {
+    background-color: var(--mg-primary);
+    border-color: var(--mg-primary);
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(13, 110, 253, 0.25);
+}
+
+.symptom-chip-emergency + .symptom-chip-label {
+    border-color: #f5c2c7;
+}
+
+.symptom-chip-emergency:checked + .symptom-chip-label {
+    background-color: #dc3545;
+    border-color: #dc3545;
+    color: #ffffff;
+}
+
+/* Status Badges */
+.badge-soft-blue {
+    background-color: #e7f1ff;
+    color: #0a58ca;
+    border: 1px solid #cfe2ff;
+}
+
+.badge-soft-green {
+    background-color: #e6f6ec;
+    color: #146c43;
+    border: 1px solid #badbcc;
+}
+
+.badge-soft-amber {
+    background-color: #fff6e0;
+    color: #996500;
+    border: 1px solid #ffe69c;
+}
+
+.badge-soft-red {
+    background-color: #fdebed;
+    color: #b02a37;
+    border: 1px solid #f5c2c7;
+}
+
+/* Map Container */
+.mg-map-box {
+    width: 100%;
+    height: 360px;
+    border-radius: 14px;
+    border: 1px solid var(--mg-soft-border);
+    background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+    overflow: hidden;
+    position: relative;
+}
+
+/* Video Placeholder Stage */
+.mg-video-stage {
+    background: linear-gradient(135deg, #0f2942 0%, #1b4965 100%);
+    color: #ffffff;
+    border-radius: 16px;
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 2rem;
+}
+
+.mg-video-self-preview {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    width: 140px;
+    height: 92px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+}
+
+/* Footer */
+.mg-footer {
+    background-color: var(--mg-surface);
+    border-top: 1px solid var(--mg-soft-border);
+    color: var(--mg-muted);
+    font-size: 0.9rem;
+}
