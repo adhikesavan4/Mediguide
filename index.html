@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediGuide AI — Your Smart Healthcare Companion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --mg-navy: #0b2545;
+      --mg-blue: #1363df;
+      --mg-blue-light: #e8f1ff;
+      --mg-sky: #0ea5e9;
+      --mg-bg: #f3f7fd;
+      --mg-border: #dbe7f7;
+    }
+    body { font-family: "Inter", system-ui, sans-serif; background: var(--mg-bg); color: #1e2f46; }
+    h1, h2, h3, h4, h5, h6 { font-family: "Plus Jakarta Sans", "Inter", sans-serif; color: var(--mg-navy); font-weight: 700; }
+    .mg-navbar { background: rgba(255,255,255,0.96); backdrop-filter: blur(12px); border-bottom: 1px solid var(--mg-border); }
+    .mg-brand-icon { width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, var(--mg-blue), var(--mg-sky)); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+    .mg-hero { background: radial-gradient(circle at 85% 20%, rgba(14,165,233,0.16), transparent 45%), linear-gradient(180deg, #fff 0%, #eaf2ff 100%); border-bottom: 1px solid var(--mg-border); padding: 4rem 0 3.5rem; }
+    .mg-card { background: #fff; border: 1px solid var(--mg-border); border-radius: 16px; box-shadow: 0 8px 24px rgba(11,37,69,0.06); }
+    .btn-mg-primary { background: linear-gradient(135deg, var(--mg-blue), #1d74f5); color: #fff; border: none; border-radius: 10px; font-weight: 600; }
+    .btn-mg-primary:hover { color: #fff; filter: brightness(0.95); }
+    .symptom-card { display: block; border: 1.5px solid var(--mg-border); border-radius: 12px; padding: 0.65rem 0.85rem; background: #fff; cursor: pointer; height: 100%; }
+    .symptom-checkbox:checked + .symptom-card { border-color: var(--mg-blue); background: var(--mg-blue-light); }
+    .mg-progress { height: 12px; border-radius: 999px; background: #e2ecfa; overflow: hidden; }
+    .mg-progress-bar { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--mg-sky), var(--mg-blue)); }
+    .mg-progress-bar.urgent { background: linear-gradient(90deg, #ef4444, #b91c1c); }
+    .mg-emergency { background: #fef2f2; border: 2px solid #dc2626; border-radius: 14px; color: #7f1d1d; }
+    #map { width: 100%; height: 420px; border-radius: 14px; border: 1px solid var(--mg-border); z-index: 1; }
+    .chat-box { height: 290px; overflow-y: auto; background: #f8fbff; border: 1px solid var(--mg-border); border-radius: 12px; padding: 1rem; }
+    .bubble { max-width: 85%; padding: 0.7rem 0.95rem; border-radius: 14px; margin-bottom: 0.7rem; white-space: pre-wrap; font-size: 0.92rem; }
+    .bubble.user { margin-left: auto; background: var(--mg-blue); color: #fff; }
+    .bubble.bot { background: #fff; border: 1px solid var(--mg-border); }
+    .bubble.emg { background: #fef2f2; border: 1.5px solid #dc2626; color: #7f1d1d; }
+    .badge-sample { background: #fff3cd; color: #8a5a00; border: 1px solid #ffe08a; font-size: 0.72rem; }
+    .mg-footer { background: var(--mg-navy); color: #cbd8ea; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg mg-navbar sticky-top">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" style="color:var(--mg-navy);" href="#home">
+      <span class="mg-brand-icon"><i class="bi bi-heart-pulse-fill"></i></span>
+      <span>MediGuide <span class="text-primary">AI</span></span>
+    </a>
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navMenu">
+      <ul class="navbar-nav mx-auto gap-lg-2">
+        <li class="nav-item"><a class="nav-link fw-medium" href="#home">Home</a></li>
+        <li class="nav-item"><a class="nav-link fw-medium" href="#symptom-checker">Symptom Checker</a></li>
+        <li class="nav-item"><a class="nav-link fw-medium" href="#doctors">Find Doctors</a></li>
+        <li class="nav-item"><a class="nav-link fw-medium" href="#assistant">Chatbot &amp; Voice</a></li>
+        <li class="nav-item"><a class="nav-link fw-medium" href="#full-app">Full App</a></li>
+      </ul>
+      <div class="d-flex align-items-center gap-2">
+        <span id="serverStatus" class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2">Checking server...</span>
+        <a href="http://127.0.0.1:5000" class="btn btn-sm btn-mg-primary px-3 py-2">Open Live App</a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<section id="home" class="mg-hero">
+  <div class="container">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 mb-3">
+          <i class="bi bi-stars me-1"></i>Smart Healthcare Assistance Platform
+        </span>
+        <h1 class="display-4 fw-bold mb-3">Your Smart <span class="text-primary">Healthcare Companion</span></h1>
+        <p class="lead text-muted mb-4">
+          Empowering better healthcare decisions with AI-powered symptom guidance, medical report analysis, and nearby doctor discovery.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="#symptom-checker" class="btn btn-mg-primary btn-lg px-4"><i class="bi bi-clipboard2-pulse me-2"></i>Check Symptoms</a>
+          <a href="#doctors" class="btn btn-outline-primary btn-lg px-4"><i class="bi bi-geo-alt me-2"></i>Find Nearby Doctors</a>
+          <a href="http://127.0.0.1:5000/lab-reports" class="btn btn-light border btn-lg px-4"><i class="bi bi-file-earmark-medical me-2"></i>Analyze Lab Report</a>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="mg-card p-4">
+          <h6 class="text-primary text-uppercase small mb-3">Platform Data Snapshot</h6>
+          <div class="row g-3 text-center">
+            <div class="col-6"><div class="p-3 rounded-3" style="background:#f0f6ff;"><div class="fs-2 fw-bold text-primary">30</div><div class="small text-muted">Symptoms</div></div></div>
+            <div class="col-6"><div class="p-3 rounded-3" style="background:#eefaf6;"><div class="fs-2 fw-bold text-success">28</div><div class="small text-muted">Conditions</div></div></div>
+            <div class="col-6"><div class="p-3 rounded-3" style="background:#f5f3ff;"><div class="fs-2 fw-bold" style="color:#6d28d9;">25</div><div class="small text-muted">Doctors</div></div></div>
+            <div class="col-6"><div class="p-3 rounded-3" style="background:#fff7ed;"><div class="fs-2 fw-bold" style="color:#c2410c;">23</div><div class="small text-muted">Clinics</div></div></div>
+          </div>
+          <div class="small text-muted mt-3">
+            <i class="bi bi-shield-check text-success me-1"></i>
+            Works standalone in your browser. Start <code>START_MEDIGUIDE.bat</code> for login, DB storage, lab uploads, booking &amp; WebRTC.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Interactive Symptom Checker -->
+<section id="symptom-checker" class="py-5">
+  <div class="container">
+    <div class="mg-card p-4 p-lg-5">
+      <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div>
+          <span class="text-primary fw-bold small text-uppercase">Interactive Tool</span>
+          <h2 class="mb-1">Symptom Checker &amp; Match Score (%)</h2>
+          <p class="text-muted small mb-0">Select multiple symptoms below. Deterministic emergency red-flag rules always execute first.</p>
+        </div>
+        <span class="small text-muted">Selected: <strong id="selCount">0</strong></span>
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-md-7"><input id="symSearch" class="form-control" placeholder="Search symptoms (Fever, Headache, Chest Pain, Skin Rash)..."></div>
+        <div class="col-md-5"><select id="symCat" class="form-select"><option value="">All Categories</option></select></div>
+      </div>
+      <div id="symGrid" class="row g-2 mb-4" style="max-height:320px;overflow-y:auto;"></div>
+      <div class="row g-3 align-items-end mb-3">
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold">Duration (Days)</label>
+          <input id="durInput" type="number" min="1" max="365" value="2" class="form-control">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold">Severity</label>
+          <select id="sevInput" class="form-select">
+            <option value="mild">Mild</option>
+            <option value="moderate" selected>Moderate</option>
+            <option value="severe">Severe</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold">Age (optional)</label>
+          <input id="ageInput" type="number" min="0" max="120" class="form-control" placeholder="Years">
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button id="analyzeBtn" class="btn btn-mg-primary flex-fill py-2">Analyze Symptoms</button>
+          <button id="clearSymBtn" class="btn btn-light border py-2">Clear</button>
+        </div>
+      </div>
+      <div id="symResults"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Find Doctors & Map -->
+<section id="doctors" class="py-5 bg-white border-top border-bottom">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <span class="text-primary fw-bold small text-uppercase">Interactive Map</span>
+        <h2 class="mb-1">Find Nearby Doctors &amp; Clinics</h2>
+        <p class="small text-muted mb-0">
+          <span class="badge badge-sample me-1">FICTIONAL SAMPLE DATA</span>
+          All doctor and clinic records are fictional academic sample records (not real healthcare providers).
+        </p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <select id="docSpec" class="form-select form-select-sm" style="width:auto;"><option value="">All Specializations</option></select>
+        <select id="docCity" class="form-select form-select-sm" style="width:auto;"><option value="">All Cities</option></select>
+        <button id="geoBtn" class="btn btn-sm btn-mg-primary"><i class="bi bi-crosshair me-1"></i>Near Me</button>
+      </div>
+    </div>
+    <div id="map" class="mb-4"></div>
+    <div id="docCards" class="row g-3"></div>
+  </div>
+</section>
+
+<!-- Bilingual Chatbot & Voice -->
+<section id="assistant" class="py-5">
+  <div class="container">
+    <div class="mg-card p-4 p-lg-5">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <span class="text-primary fw-bold small text-uppercase">English &amp; Tamil (தமிழ்)</span>
+          <h2 class="mb-0">Healthcare Assistant &amp; Voice</h2>
+        </div>
+        <select id="chatLang" class="form-select form-select-sm" style="width:auto;">
+          <option value="auto">Auto (EN / தமிழ்)</option>
+          <option value="en">English</option>
+          <option value="ta">தமிழ்</option>
+        </select>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <button class="btn btn-sm btn-outline-primary rounded-pill qp" data-q="What should I do for a mild fever?">Fever guidance</button>
+        <button class="btn btn-sm btn-outline-primary rounded-pill qp" data-q="Which specialist should I consult?">Specialist guide</button>
+        <button class="btn btn-sm btn-outline-primary rounded-pill qp" data-q="காய்ச்சல் வந்தால் என்ன செய்ய வேண்டும்?">தமிழ்: காய்ச்சல்</button>
+      </div>
+      <div id="chatBox" class="chat-box mb-3">
+        <div class="bubble bot">Hello! Ask general health questions, symptom explanations, or specialist guidance in <strong>English</strong> or <strong>தமிழ்</strong>. Reminder: I never diagnose or prescribe medication.</div>
+      </div>
+      <form id="chatForm" class="d-flex gap-2">
+        <button type="button" id="micBtn" class="btn btn-outline-danger rounded-circle" style="width:44px;height:44px;" title="Voice Input"><i class="bi bi-mic-fill"></i></button>
+        <input id="chatInput" class="form-control" placeholder="Type your question in English or தமிழ்..." required>
+        <button class="btn btn-mg-primary px-4"><i class="bi bi-send-fill"></i></button>
+      </form>
+      <div id="voiceNote" class="small text-muted mt-2">Uses browser Web Speech API when available; text fallback always works.</div>
+    </div>
+  </div>
+</section>
+
+<!-- Full Flask App Link -->
+<section id="full-app" class="py-5 bg-white border-top">
+  <div class="container">
+    <div class="mg-card p-4 p-lg-5" style="background:linear-gradient(135deg,#0b2545 0%,#163a63 100%);color:#e6eef8;">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+          <h3 class="text-white mb-2">Need Login, Lab Uploads, Booking Locks, WebRTC &amp; Admin?</h3>
+          <p class="mb-0 opacity-75">Double-click <strong>START_MEDIGUIDE.bat</strong> inside the project folder to launch the full-stack Python Flask &amp; SQLAlchemy backend at <code>http://127.0.0.1:5000</code>.</p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+          <a href="http://127.0.0.1:5000" class="btn btn-light text-primary fw-bold btn-lg px-4">Open Full Flask App</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="mg-footer py-4">
+  <div class="container text-center small">
+    <p class="mb-1"><strong>Medical Disclaimer:</strong> MediGuide AI provides educational health guidance only. Symptom Match Score (%) is NOT a clinical probability or medical diagnosis. In an emergency, call <strong>108 / 112</strong> immediately.</p>
+    <p class="mb-0 opacity-75">&copy; 2026 MediGuide AI — All doctor and clinic records are fictional sample records created for academic project purposes and are not real healthcare providers.</p>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DATA = {"specs": [{"id": 2, "name": "Cardiologist", "icon": "bi-heart-pulse"}, {"id": 3, "name": "Dermatologist", "icon": "bi-bandaid"}, {"id": 8, "name": "ENT Specialist", "icon": "bi-ear"}, {"id": 1, "name": "General Physician", "icon": "bi-person-heart"}, {"id": 7, "name": "Gynecologist", "icon": "bi-gender-female"}, {"id": 4, "name": "Neurologist", "icon": "bi-brain"}, {"id": 9, "name": "Ophthalmologist", "icon": "bi-eye"}, {"id": 5, "name": "Orthopedic Specialist", "icon": "bi-universal-access"}, {"id": 6, "name": "Pediatrician", "icon": "bi-balloon-heart"}], "cats": ["Cardiovascular", "Dermatological", "Digestive", "Eye & Sensory", "General & Constitutional", "Musculoskeletal", "Neurological", "Respiratory & ENT"], "symptoms": [{"id": 27, "name": "Acid Reflux", "description": "Burning feeling in the chest or throat rising after meals.", "category": "Digestive", "specialist": "General Physician", "severity_guidance": "Consult a doctor for frequent symptoms or difficulty swallowing.", "is_red_flag": false, "keywords": "heartburn acidity gerd"}, {"id": 13, "name": "Back Pain", "description": "Pain or stiffness in the lower, middle, or upper back.", "category": "Musculoskeletal", "specialist": "Orthopedic Specialist", "severity_guidance": "Seek urgent care for leg numbness, weakness, or bladder/bowel control changes.", "is_red_flag": false, "keywords": "lower backache spine lumbar"}, {"id": 28, "name": "Blurred Vision", "description": "Lack of sharpness in vision making objects appear hazy.", "category": "Eye & Sensory", "specialist": "Ophthalmologist", "severity_guidance": "Seek urgent care if sudden, painful, or affecting one eye.", "is_red_flag": false, "keywords": "hazy vision sight"}, {"id": 12, "name": "Body Pain", "description": "Generalized aching or soreness across multiple parts of the body.", "category": "General & Constitutional", "specialist": "General Physician", "severity_guidance": "Consult a doctor if severe, persistent, or paired with high fever or rash.", "is_red_flag": false, "keywords": "body ache malaise generalized pain"}, {"id": 17, "name": "Breathing Difficulty", "description": "Shortness of breath, labored breathing, or feeling unable to get enough air.", "category": "Respiratory & ENT", "specialist": "Cardiologist", "severity_guidance": "EMERGENCY: Severe shortness of breath, blue lips, or gasping needs immediate emergency care.", "is_red_flag": true, "keywords": "shortness of breath dyspnea breathlessness"}, {"id": 6, "name": "Chest Pain", "description": "Discomfort, tightness, aching, or sharp sensation anywhere in the chest.", "category": "Cardiovascular", "specialist": "Cardiologist", "severity_guidance": "EMERGENCY: New, crushing, or radiating chest pain requires immediate emergency care (108/112).", "is_red_flag": true, "keywords": "chest tightness pressure heart"}, {"id": 4, "name": "Common Cold", "description": "Mild upper respiratory viral irritation with congestion and sneezing.", "category": "Respiratory & ENT", "specialist": "ENT Specialist", "severity_guidance": "Rest and fluids help; see a doctor if worsening after 7–10 days.", "is_red_flag": false, "keywords": "cold sneezing congestion"}, {"id": 3, "name": "Cough", "description": "Reflex clearing of airways; may be dry or productive with mucus.", "category": "Respiratory & ENT", "specialist": "General Physician", "severity_guidance": "Consult a doctor if lasting >2 weeks, producing blood, or paired with breathlessness.", "is_red_flag": false, "keywords": "coughing dry wet phlegm"}, {"id": 9, "name": "Diarrhea", "description": "Frequent loose or watery bowel movements.", "category": "Digestive", "specialist": "General Physician", "severity_guidance": "Hydrate with ORS; seek care for blood in stool, high fever, or signs of dehydration.", "is_red_flag": false, "keywords": "loose motion watery stool"}, {"id": 10, "name": "Dizziness", "description": "Feeling lightheaded, unsteady, faint, or like the room is spinning.", "category": "Neurological", "specialist": "Neurologist", "severity_guidance": "Seek urgent care if paired with chest pain, slurred speech, weakness, or fainting.", "is_red_flag": false, "keywords": "vertigo lightheaded spinning"}, {"id": 21, "name": "Ear Pain", "description": "Aching, fullness, or sharp pain inside one or both ears.", "category": "Respiratory & ENT", "specialist": "ENT Specialist", "severity_guidance": "See an ENT doctor for fever, ear discharge, or hearing change.", "is_red_flag": false, "keywords": "earache otalgia"}, {"id": 20, "name": "Eye Pain", "description": "Aching, stinging, burning, or pressure sensation in or around the eyes.", "category": "Eye & Sensory", "specialist": "Ophthalmologist", "severity_guidance": "Seek urgent eye care for sudden vision loss, severe redness, or trauma.", "is_red_flag": false, "keywords": "ocular pain redness eye strain"}, {"id": 11, "name": "Fatigue", "description": "Persistent tiredness, low energy, or lack of stamina despite rest.", "category": "General & Constitutional", "specialist": "General Physician", "severity_guidance": "Consult a doctor if unexplained fatigue persists beyond 2 weeks.", "is_red_flag": false, "keywords": "tiredness weakness exhaustion"}, {"id": 1, "name": "Fever", "description": "Elevated body temperature above normal range (typically >38°C / 100.4°F).", "category": "General & Constitutional", "specialist": "General Physician", "severity_guidance": "Seek prompt care if above 39.4°C (103°F), lasting >3 days, or with rash/confusion.", "is_red_flag": false, "keywords": "temperature high pyrexia hot"}, {"id": 29, "name": "Frequent Urination", "description": "Passing urine more often than usual, day or night.", "category": "General & Constitutional", "specialist": "General Physician", "severity_guidance": "Consult a doctor if paired with burning sensation, fever, or excessive thirst.", "is_red_flag": false, "keywords": "urination uti thirst"}, {"id": 2, "name": "Headache", "description": "Pain or pressure felt in the head, forehead, temples, or back of the skull.", "category": "Neurological", "specialist": "Neurologist", "severity_guidance": "Seek urgent care if sudden 'worst-ever', with stiff neck, vision loss, or fever.", "is_red_flag": false, "keywords": "head pain migraine cephalgia"}, {"id": 25, "name": "High Blood Pressure", "description": "Elevated blood pressure reading (e.g., ≥140/90 mmHg) or known hypertension flare.", "category": "Cardiovascular", "specialist": "Cardiologist", "severity_guidance": "EMERGENCY if paired with chest pain, severe headache, vision changes, or dizziness.", "is_red_flag": true, "keywords": "hypertension bp high"}, {"id": 16, "name": "Itching", "description": "Irritating sensation on the skin that provokes a desire to scratch.", "category": "Dermatological", "specialist": "Dermatologist", "severity_guidance": "Consult a dermatologist if persistent, disrupting sleep, or infected.", "is_red_flag": false, "keywords": "pruritus scratchy skin"}, {"id": 14, "name": "Joint Pain", "description": "Aching, stiffness, or tenderness inside one or more joints.", "category": "Musculoskeletal", "specialist": "Orthopedic Specialist", "severity_guidance": "See a specialist for swollen, hot, red joints or inability to bear weight.", "is_red_flag": false, "keywords": "arthritis knee pain stiffness"}, {"id": 19, "name": "Loss of Appetite", "description": "Reduced desire to eat compared to normal eating habits.", "category": "General & Constitutional", "specialist": "General Physician", "severity_guidance": "Consult a doctor if lasting >1–2 weeks or accompanied by weight loss.", "is_red_flag": false, "keywords": "no appetite anorexia"}, {"id": 22, "name": "Muscle Pain", "description": "Localized or widespread soreness, cramping, or stiffness in muscles.", "category": "Musculoskeletal", "specialist": "Orthopedic Specialist", "severity_guidance": "Consult a doctor for severe swelling, weakness, or persistent pain.", "is_red_flag": false, "keywords": "myalgia soreness cramp"}, {"id": 18, "name": "Nausea", "description": "Unpleasant sensation of uneasiness in the stomach with an urge to vomit.", "category": "Digestive", "specialist": "General Physician", "severity_guidance": "Consult a doctor if persistent or preventing adequate hydration.", "is_red_flag": false, "keywords": "queasy sick stomach"}, {"id": 30, "name": "Neck Pain", "description": "Stiffness, aching, or reduced movement in the neck region.", "category": "Musculoskeletal", "specialist": "Orthopedic Specialist", "severity_guidance": "Seek urgent care if neck stiffness occurs with high fever or headache.", "is_red_flag": false, "keywords": "stiff neck cervical"}, {"id": 24, "name": "Runny Nose", "description": "Excess clear or thick mucus draining from the nasal passages.", "category": "Respiratory & ENT", "specialist": "ENT Specialist", "severity_guidance": "See an ENT specialist if lasting >10 days with facial pain or fever.", "is_red_flag": false, "keywords": "nasal discharge rhinorrhea"}, {"id": 15, "name": "Skin Rash", "description": "Visible change in skin color, texture, bumps, redness, or patches.", "category": "Dermatological", "specialist": "Dermatologist", "severity_guidance": "Seek urgent care if rash spreads rapidly with fever or swelling of lips/throat.", "is_red_flag": false, "keywords": "red spots hives eruption"}, {"id": 26, "name": "Sneezing", "description": "Sudden involuntary expulsion of air from the nose and mouth.", "category": "Respiratory & ENT", "specialist": "ENT Specialist", "severity_guidance": "Consult an ENT doctor if chronic or interfering with daily life.", "is_red_flag": false, "keywords": "sneeze allergy"}, {"id": 5, "name": "Sore Throat", "description": "Scratchy, painful, or irritated feeling in the throat, especially when swallowing.", "category": "Respiratory & ENT", "specialist": "ENT Specialist", "severity_guidance": "See a doctor for difficulty swallowing, white patches, or high fever.", "is_red_flag": false, "keywords": "throat pain pharyngitis"}, {"id": 7, "name": "Stomach Pain", "description": "Cramping, aching, or burning discomfort in the abdominal area.", "category": "Digestive", "specialist": "General Physician", "severity_guidance": "Seek urgent care for severe lower-right pain, rigid abdomen, or persistent vomiting.", "is_red_flag": false, "keywords": "abdominal pain belly ache tummy"}, {"id": 23, "name": "Swelling", "description": "Noticeable puffiness or enlargement of a limb, joint, face, or area.", "category": "Musculoskeletal", "specialist": "Orthopedic Specialist", "severity_guidance": "EMERGENCY if swelling involves lips/tongue/throat or comes with breathing difficulty.", "is_red_flag": false, "keywords": "edema puffiness inflammation"}, {"id": 8, "name": "Vomiting", "description": "Forceful emptying of stomach contents through the mouth.", "category": "Digestive", "specialist": "General Physician", "severity_guidance": "Seek urgent care for inability to keep fluids down >24h or blood in vomit.", "is_red_flag": false, "keywords": "throwing up emesis"}], "conditions": [{"id": 7, "name": "Acute Bronchitis", "description": "Short-term inflammation of the bronchial airways causing persistent coughing.", "risk_factors": "Recent viral cold, smoke/pollution exposure, asthma history", "specialist": "General Physician", "next_steps": "Avoid smoke irritants and consult a General Physician if cough worsens or breathing becomes difficult.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 3, "symptom_name": "Cough", "weight": 2.0, "is_primary": true}, {"symptom_id": 17, "symptom_name": "Breathing Difficulty", "weight": 1.5, "is_primary": true}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 1.2, "is_primary": false}, {"symptom_id": 1, "symptom_name": "Fever", "weight": 1.0, "is_primary": false}, {"symptom_id": 5, "symptom_name": "Sore Throat", "weight": 0.8, "is_primary": false}, {"symptom_id": 6, "symptom_name": "Chest Pain", "weight": 0.8, "is_primary": false}]}, {"id": 12, "name": "Acute Gastroenteritis", "description": "Stomach and intestinal irritation commonly from viral infection or contaminated food/water.", "risk_factors": "Outside food, unsafe drinking water, close contact", "specialist": "General Physician", "next_steps": "Sip oral rehydration fluids slowly; see a General Physician if dehydration or high fever occurs.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 7, "symptom_name": "Stomach Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 8, "symptom_name": "Vomiting", "weight": 2.0, "is_primary": true}, {"symptom_id": 9, "symptom_name": "Diarrhea", "weight": 2.0, "is_primary": true}, {"symptom_id": 18, "symptom_name": "Nausea", "weight": 1.5, "is_primary": false}, {"symptom_id": 1, "symptom_name": "Fever", "weight": 1.0, "is_primary": false}, {"symptom_id": 19, "symptom_name": "Loss of Appetite", "weight": 1.0, "is_primary": false}]}, {"id": 24, "name": "Acute Otitis (Ear Infection)", "description": "Inflammation or fluid buildup behind the eardrum causing ear pain and fullness.", "risk_factors": "Recent cold or sinus congestion, swimming, pediatric age group", "specialist": "ENT Specialist", "next_steps": "Avoid inserting objects into the ear; consult an ENT Specialist (or Pediatrician for children).", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 21, "symptom_name": "Ear Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 1, "symptom_name": "Fever", "weight": 1.5, "is_primary": true}, {"symptom_id": 4, "symptom_name": "Common Cold", "weight": 1.0, "is_primary": false}, {"symptom_id": 10, "symptom_name": "Dizziness", "weight": 0.8, "is_primary": false}, {"symptom_id": 5, "symptom_name": "Sore Throat", "weight": 0.8, "is_primary": false}]}, {"id": 5, "name": "Acute Sinusitis", "description": "Inflammation or congestion of the sinus cavities around the forehead and cheeks.", "risk_factors": "Recent cold, nasal allergies, dry air, deviated septum", "specialist": "ENT Specialist", "next_steps": "Try warm steam/saline hydration; visit an ENT Specialist if lasting >10 days or fever develops.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 2, "symptom_name": "Headache", "weight": 2.0, "is_primary": true}, {"symptom_id": 24, "symptom_name": "Runny Nose", "weight": 2.0, "is_primary": true}, {"symptom_id": 4, "symptom_name": "Common Cold", "weight": 1.5, "is_primary": true}, {"symptom_id": 20, "symptom_name": "Eye Pain", "weight": 1.0, "is_primary": false}, {"symptom_id": 21, "symptom_name": "Ear Pain", "weight": 1.0, "is_primary": false}, {"symptom_id": 1, "symptom_name": "Fever", "weight": 0.8, "is_primary": false}]}, {"id": 3, "name": "Acute Viral Fever", "description": "Short-term fever driven by common viral infections causing generalized malaise.", "risk_factors": "Recent viral exposure, dehydration, fatigue", "specialist": "General Physician", "next_steps": "Monitor fever closely; consult a General Physician if lasting >3 days or worsening.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 1, "symptom_name": "Fever", "weight": 2.0, "is_primary": true}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 1.5, "is_primary": true}, {"symptom_id": 12, "symptom_name": "Body Pain", "weight": 1.5, "is_primary": true}, {"symptom_id": 19, "symptom_name": "Loss of Appetite", "weight": 1.0, "is_primary": false}, {"symptom_id": 2, "symptom_name": "Headache", "weight": 1.0, "is_primary": false}]}, {"id": 20, "name": "Allergic Contact Dermatitis / Hives", "description": "Skin reaction to allergens, foods, fabrics, or irritants producing red itchy patches.", "risk_factors": "New cosmetics/soaps, food triggers, insect bites, pollen", "specialist": "Dermatologist", "next_steps": "Avoid suspected triggers and consult a Dermatologist for safe skin care advice.", "typical_severity": "mild", "is_emergency_risk": false, "links": [{"symptom_id": 15, "symptom_name": "Skin Rash", "weight": 2.0, "is_primary": true}, {"symptom_id": 16, "symptom_name": "Itching", "weight": 2.0, "is_primary": true}, {"symptom_id": 23, "symptom_name": "Swelling", "weight": 1.2, "is_primary": false}]}, {"id": 4, "name": "Allergic Rhinitis", "description": "Allergic inflammation of the nasal lining triggered by dust, pollen, or pet dander.", "risk_factors": "Family history of allergies, dust/pollen exposure, asthma", "specialist": "ENT Specialist", "next_steps": "Reduce allergen exposure and consult an ENT Specialist for tailored allergy evaluation.", "typical_severity": "mild", "is_emergency_risk": false, "links": [{"symptom_id": 26, "symptom_name": "Sneezing", "weight": 2.0, "is_primary": true}, {"symptom_id": 24, "symptom_name": "Runny Nose", "weight": 2.0, "is_primary": true}, {"symptom_id": 4, "symptom_name": "Common Cold", "weight": 1.2, "is_primary": false}, {"symptom_id": 16, "symptom_name": "Itching", "weight": 1.0, "is_primary": false}, {"symptom_id": 20, "symptom_name": "Eye Pain", "weight": 0.8, "is_primary": false}]}, {"id": 8, "name": "Asthma Flare-Up", "description": "Airway narrowing causing wheezing, cough, and shortness of breath.", "risk_factors": "Dust, smoke, allergens, cold air, prior asthma history", "specialist": "Cardiologist", "next_steps": "Avoid triggers and seek prompt medical evaluation; call emergency services for severe breathing trouble.", "typical_severity": "severe", "is_emergency_risk": true, "links": [{"symptom_id": 17, "symptom_name": "Breathing Difficulty", "weight": 2.0, "is_primary": true}, {"symptom_id": 3, "symptom_name": "Cough", "weight": 2.0, "is_primary": true}, {"symptom_id": 6, "symptom_name": "Chest Pain", "weight": 1.2, "is_primary": false}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 0.8, "is_primary": false}]}, {"id": 11, "name": "Benign Positional Vertigo (BPPV)", "description": "Brief spinning dizziness triggered by head position changes due to inner-ear crystals.", "risk_factors": "Inner-ear changes, aging, recent viral ear irritation", "specialist": "Neurologist", "next_steps": "Move slowly to prevent falls and consult a Neurologist or ENT Specialist for targeted maneuvers.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 10, "symptom_name": "Dizziness", "weight": 2.0, "is_primary": true}, {"symptom_id": 18, "symptom_name": "Nausea", "weight": 1.5, "is_primary": true}, {"symptom_id": 21, "symptom_name": "Ear Pain", "weight": 1.0, "is_primary": false}, {"symptom_id": 8, "symptom_name": "Vomiting", "weight": 0.8, "is_primary": false}, {"symptom_id": 28, "symptom_name": "Blurred Vision", "weight": 0.8, "is_primary": false}]}, {"id": 17, "name": "Cardiac Warning / Possible Angina", "description": "Reduced blood flow to the heart muscle causing chest pressure, pain, or shortness of breath.", "risk_factors": "Hypertension, diabetes, high cholesterol, smoking, age, family history", "specialist": "Cardiologist", "next_steps": "Seek IMMEDIATE emergency medical evaluation (call 108/112) rather than waiting.", "typical_severity": "urgent", "is_emergency_risk": true, "links": [{"symptom_id": 6, "symptom_name": "Chest Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 17, "symptom_name": "Breathing Difficulty", "weight": 2.0, "is_primary": true}, {"symptom_id": 10, "symptom_name": "Dizziness", "weight": 1.5, "is_primary": true}, {"symptom_id": 25, "symptom_name": "High Blood Pressure", "weight": 1.2, "is_primary": false}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 0.8, "is_primary": false}]}, {"id": 1, "name": "Common Viral Cold", "description": "A mild viral infection of the upper respiratory tract (nose and throat).", "risk_factors": "Seasonal changes, close contact, reduced immunity", "specialist": "ENT Specialist", "next_steps": "Rest, stay hydrated, monitor symptoms, and see a doctor if symptoms worsen after 7 days.", "typical_severity": "mild", "is_emergency_risk": false, "links": [{"symptom_id": 4, "symptom_name": "Common Cold", "weight": 2.0, "is_primary": true}, {"symptom_id": 24, "symptom_name": "Runny Nose", "weight": 2.0, "is_primary": true}, {"symptom_id": 26, "symptom_name": "Sneezing", "weight": 1.5, "is_primary": true}, {"symptom_id": 5, "symptom_name": "Sore Throat", "weight": 1.0, "is_primary": false}, {"symptom_id": 3, "symptom_name": "Cough", "weight": 1.0, "is_primary": false}, {"symptom_id": 2, "symptom_name": "Headache", "weight": 0.8, "is_primary": false}]}, {"id": 25, "name": "Conjunctivitis / Digital Eye Strain", "description": "Surface eye irritation from infection, allergy, dryness, or prolonged screen exposure.", "risk_factors": "Screen time, rubbing eyes, contact lenses, dust exposure", "specialist": "Ophthalmologist", "next_steps": "Rest eyes using the 20-20-20 rule and consult an Ophthalmologist if redness or pain persists.", "typical_severity": "mild", "is_emergency_risk": false, "links": [{"symptom_id": 20, "symptom_name": "Eye Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 28, "symptom_name": "Blurred Vision", "weight": 1.8, "is_primary": true}, {"symptom_id": 16, "symptom_name": "Itching", "weight": 1.0, "is_primary": false}, {"symptom_id": 2, "symptom_name": "Headache", "weight": 0.8, "is_primary": false}]}, {"id": 28, "name": "Dengue-Like Viral Pattern (Warning)", "description": "High fever paired with strong body/joint/eye pain that warrants prompt clinical screening.", "risk_factors": "Mosquito exposure, monsoon season", "specialist": "General Physician", "next_steps": "Consult a General Physician promptly for blood-test evaluation and maintain safe hydration.", "typical_severity": "severe", "is_emergency_risk": false, "links": [{"symptom_id": 1, "symptom_name": "Fever", "weight": 2.0, "is_primary": true}, {"symptom_id": 12, "symptom_name": "Body Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 14, "symptom_name": "Joint Pain", "weight": 1.8, "is_primary": true}, {"symptom_id": 20, "symptom_name": "Eye Pain", "weight": 1.5, "is_primary": true}, {"symptom_id": 2, "symptom_name": "Headache", "weight": 1.2, "is_primary": false}, {"symptom_id": 15, "symptom_name": "Skin Rash", "weight": 1.0, "is_primary": false}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 1.0, "is_primary": false}]}, {"id": 19, "name": "Diabetes Warning Pattern", "description": "Elevated blood glucose levels potentially causing fatigue, frequent urination, and blurred vision.", "risk_factors": "Family history, sedentary lifestyle, abdominal obesity, diet", "specialist": "General Physician", "next_steps": "Book a blood sugar evaluation and consult a General Physician for preventive care.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 29, "symptom_name": "Frequent Urination", "weight": 2.0, "is_primary": true}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 2.0, "is_primary": true}, {"symptom_id": 28, "symptom_name": "Blurred Vision", "weight": 1.8, "is_primary": true}, {"symptom_id": 19, "symptom_name": "Loss of Appetite", "weight": 0.8, "is_primary": false}, {"symptom_id": 10, "symptom_name": "Dizziness", "weight": 0.8, "is_primary": false}]}, {"id": 21, "name": "Eczema / Fungal Skin Irritation", "description": "Recurring dry, itchy, inflamed, or scaly patches on the skin surface.", "risk_factors": "Humidity, dry skin, sweating, sensitive skin barrier, family history", "specialist": "Dermatologist", "next_steps": "Keep skin clean and dry/moisturized as appropriate and consult a Dermatologist.", "typical_severity": "mild", "is_emergency_risk": false, "links": [{"symptom_id": 16, "symptom_name": "Itching", "weight": 2.0, "is_primary": true}, {"symptom_id": 15, "symptom_name": "Skin Rash", "weight": 2.0, "is_primary": true}]}, {"id": 13, "name": "Food Poisoning (Suspected)", "description": "Sudden digestive upset after consuming contaminated food or beverages.", "risk_factors": "Improperly stored food, unhygienic preparation", "specialist": "General Physician", "next_steps": "Rest and hydrate with ORS; seek urgent care for blood in stool, high fever, or persistent vomiting.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 8, "symptom_name": "Vomiting", "weight": 2.0, "is_primary": true}, {"symptom_id": 9, "symptom_name": "Diarrhea", "weight": 2.0, "is_primary": true}, {"symptom_id": 7, "symptom_name": "Stomach Pain", "weight": 1.8, "is_primary": true}, {"symptom_id": 18, "symptom_name": "Nausea", "weight": 1.5, "is_primary": true}, {"symptom_id": 1, "symptom_name": "Fever", "weight": 0.8, "is_primary": false}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 0.8, "is_primary": false}]}, {"id": 15, "name": "GERD (Acid Reflux Disease)", "description": "Chronic backward flow of stomach acid into the food pipe causing heartburn or chest discomfort.", "risk_factors": "Heavy late dinners, spicy/fatty foods, obesity, lying flat after eating", "specialist": "General Physician", "next_steps": "Avoid late-night heavy meals and consult a General Physician for persistent heartburn.", "typical_severity": "mild", "is_emergency_risk": false, "links": [{"symptom_id": 27, "symptom_name": "Acid Reflux", "weight": 2.0, "is_primary": true}, {"symptom_id": 6, "symptom_name": "Chest Pain", "weight": 1.5, "is_primary": true}, {"symptom_id": 5, "symptom_name": "Sore Throat", "weight": 1.0, "is_primary": false}, {"symptom_id": 3, "symptom_name": "Cough", "weight": 0.9, "is_primary": false}, {"symptom_id": 18, "symptom_name": "Nausea", "weight": 0.8, "is_primary": false}]}, {"id": 14, "name": "Gastritis / Acid Peptic Irritation", "description": "Irritation of the stomach lining leading to burning discomfort, nausea, and reduced appetite.", "risk_factors": "Spicy foods, skipping meals, stress, smoking, NSAID overuse", "specialist": "General Physician", "next_steps": "Eat light, regular meals and consult a General Physician if discomfort recurs.", "typical_severity": "mild", "is_emergency_risk": false, "links": [{"symptom_id": 7, "symptom_name": "Stomach Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 27, "symptom_name": "Acid Reflux", "weight": 2.0, "is_primary": true}, {"symptom_id": 18, "symptom_name": "Nausea", "weight": 1.5, "is_primary": true}, {"symptom_id": 19, "symptom_name": "Loss of Appetite", "weight": 1.2, "is_primary": false}, {"symptom_id": 8, "symptom_name": "Vomiting", "weight": 0.8, "is_primary": false}]}, {"id": 16, "name": "Hypertension (Elevated Blood Pressure)", "description": "Sustained high blood pressure that often has no obvious symptoms until significantly elevated.", "risk_factors": "High salt intake, stress, sedentary lifestyle, family history, diabetes", "specialist": "Cardiologist", "next_steps": "Monitor readings regularly and consult a Cardiologist; seek urgent care if paired with chest pain or severe headache.", "typical_severity": "moderate", "is_emergency_risk": true, "links": [{"symptom_id": 25, "symptom_name": "High Blood Pressure", "weight": 2.0, "is_primary": true}, {"symptom_id": 2, "symptom_name": "Headache", "weight": 1.5, "is_primary": true}, {"symptom_id": 10, "symptom_name": "Dizziness", "weight": 1.5, "is_primary": true}, {"symptom_id": 6, "symptom_name": "Chest Pain", "weight": 1.2, "is_primary": false}, {"symptom_id": 28, "symptom_name": "Blurred Vision", "weight": 1.0, "is_primary": false}]}, {"id": 18, "name": "Iron-Deficiency Anemia (Possible)", "description": "Low hemoglobin levels reducing oxygen transport, causing tiredness and lightheadedness.", "risk_factors": "Low dietary iron, heavy menstrual bleeding, poor absorption", "specialist": "General Physician", "next_steps": "Consider scheduling a CBC lab test and discussing the result with a General Physician.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 11, "symptom_name": "Fatigue", "weight": 2.0, "is_primary": true}, {"symptom_id": 10, "symptom_name": "Dizziness", "weight": 2.0, "is_primary": true}, {"symptom_id": 19, "symptom_name": "Loss of Appetite", "weight": 1.0, "is_primary": false}, {"symptom_id": 2, "symptom_name": "Headache", "weight": 1.0, "is_primary": false}, {"symptom_id": 17, "symptom_name": "Breathing Difficulty", "weight": 0.9, "is_primary": false}]}, {"id": 9, "name": "Migraine", "description": "Recurrent throbbing headache often accompanied by nausea, dizziness, or eye discomfort.", "risk_factors": "Stress, irregular sleep, skipping meals, bright screens, family history", "specialist": "Neurologist", "next_steps": "Rest in a quiet, dark room and consult a Neurologist for recurring headache evaluation.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 2, "symptom_name": "Headache", "weight": 2.0, "is_primary": true}, {"symptom_id": 18, "symptom_name": "Nausea", "weight": 2.0, "is_primary": true}, {"symptom_id": 10, "symptom_name": "Dizziness", "weight": 1.5, "is_primary": true}, {"symptom_id": 28, "symptom_name": "Blurred Vision", "weight": 1.2, "is_primary": false}, {"symptom_id": 20, "symptom_name": "Eye Pain", "weight": 1.0, "is_primary": false}, {"symptom_id": 8, "symptom_name": "Vomiting", "weight": 1.0, "is_primary": false}]}, {"id": 23, "name": "Musculoskeletal Strain / Lower Backache", "description": "Stretching or strain of back, neck, or limb muscles from posture or lifting.", "risk_factors": "Heavy lifting, prolonged sitting, sudden twisting, poor ergonomics", "specialist": "Orthopedic Specialist", "next_steps": "Consult an Orthopedic Specialist if pain radiates down legs, lasts >2 weeks, or causes numbness.", "typical_severity": "mild", "is_emergency_risk": false, "links": [{"symptom_id": 13, "symptom_name": "Back Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 22, "symptom_name": "Muscle Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 30, "symptom_name": "Neck Pain", "weight": 1.5, "is_primary": true}, {"symptom_id": 12, "symptom_name": "Body Pain", "weight": 1.0, "is_primary": false}, {"symptom_id": 14, "symptom_name": "Joint Pain", "weight": 0.8, "is_primary": false}]}, {"id": 22, "name": "Osteoarthritis / Joint Wear", "description": "Gradual joint cartilage wear leading to stiffness, aching, and occasional swelling.", "risk_factors": "Age, previous injury, heavy joint load, sedentary habits", "specialist": "Orthopedic Specialist", "next_steps": "Consult an Orthopedic Specialist if joint pain or stiffness restricts daily movement.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 14, "symptom_name": "Joint Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 23, "symptom_name": "Swelling", "weight": 1.5, "is_primary": true}, {"symptom_id": 22, "symptom_name": "Muscle Pain", "weight": 1.0, "is_primary": false}, {"symptom_id": 13, "symptom_name": "Back Pain", "weight": 0.8, "is_primary": false}]}, {"id": 27, "name": "Pediatric Viral Illness (General)", "description": "Common mild viral infection in children presenting with fever, cold, cough, or reduced appetite.", "risk_factors": "School/daycare exposure, seasonal changes", "specialist": "Pediatrician", "next_steps": "Keep fluids up and consult a Pediatrician promptly — urgently for infants under 2 with fever.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 1, "symptom_name": "Fever", "weight": 2.0, "is_primary": true}, {"symptom_id": 3, "symptom_name": "Cough", "weight": 1.5, "is_primary": true}, {"symptom_id": 24, "symptom_name": "Runny Nose", "weight": 1.5, "is_primary": false}, {"symptom_id": 19, "symptom_name": "Loss of Appetite", "weight": 1.2, "is_primary": false}, {"symptom_id": 8, "symptom_name": "Vomiting", "weight": 1.0, "is_primary": false}, {"symptom_id": 21, "symptom_name": "Ear Pain", "weight": 1.0, "is_primary": false}]}, {"id": 6, "name": "Pharyngitis / Tonsillitis", "description": "Inflammation of the throat or tonsils caused by viral or bacterial agents.", "risk_factors": "Seasonal viral spread, close contact, mouth breathing", "specialist": "ENT Specialist", "next_steps": "Stay hydrated with warm liquids; consult an ENT Specialist or physician if fever or swallowing pain persists.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 5, "symptom_name": "Sore Throat", "weight": 2.0, "is_primary": true}, {"symptom_id": 1, "symptom_name": "Fever", "weight": 1.5, "is_primary": true}, {"symptom_id": 3, "symptom_name": "Cough", "weight": 1.0, "is_primary": false}, {"symptom_id": 21, "symptom_name": "Ear Pain", "weight": 0.8, "is_primary": false}, {"symptom_id": 12, "symptom_name": "Body Pain", "weight": 0.8, "is_primary": false}]}, {"id": 2, "name": "Seasonal Influenza (Flu)", "description": "A viral respiratory illness often causing sudden fever, fatigue, and body aches.", "risk_factors": "No recent vaccination, winter/monsoon season, crowded settings", "specialist": "General Physician", "next_steps": "Prioritize rest and fluids; consult a General Physician early if high-risk or worsening.", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 1, "symptom_name": "Fever", "weight": 2.0, "is_primary": true}, {"symptom_id": 12, "symptom_name": "Body Pain", "weight": 2.0, "is_primary": true}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 1.5, "is_primary": true}, {"symptom_id": 3, "symptom_name": "Cough", "weight": 1.2, "is_primary": false}, {"symptom_id": 2, "symptom_name": "Headache", "weight": 1.2, "is_primary": false}, {"symptom_id": 5, "symptom_name": "Sore Throat", "weight": 1.0, "is_primary": false}, {"symptom_id": 22, "symptom_name": "Muscle Pain", "weight": 1.2, "is_primary": false}]}, {"id": 10, "name": "Tension Headache", "description": "Common mild-to-moderate dull ache or band-like tightness around the head and neck.", "risk_factors": "Stress, prolonged screen use, poor posture, dehydration, fatigue", "specialist": "Neurologist", "next_steps": "Hydrate, take screen breaks, improve posture, and consult a doctor if frequent.", "typical_severity": "mild", "is_emergency_risk": false, "links": [{"symptom_id": 2, "symptom_name": "Headache", "weight": 2.0, "is_primary": true}, {"symptom_id": 30, "symptom_name": "Neck Pain", "weight": 1.8, "is_primary": true}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 1.2, "is_primary": false}, {"symptom_id": 20, "symptom_name": "Eye Pain", "weight": 0.8, "is_primary": false}]}, {"id": 26, "name": "Urinary Tract Infection (Suspected)", "description": "Bacterial irritation of the urinary tract causing frequent urination and lower discomfort.", "risk_factors": "Low fluid intake, holding urine, history of UTIs", "specialist": "General Physician", "next_steps": "Drink adequate water and consult a General Physician promptly (sooner if fever or back pain).", "typical_severity": "moderate", "is_emergency_risk": false, "links": [{"symptom_id": 29, "symptom_name": "Frequent Urination", "weight": 2.0, "is_primary": true}, {"symptom_id": 7, "symptom_name": "Stomach Pain", "weight": 1.2, "is_primary": false}, {"symptom_id": 13, "symptom_name": "Back Pain", "weight": 1.2, "is_primary": false}, {"symptom_id": 1, "symptom_name": "Fever", "weight": 1.0, "is_primary": false}, {"symptom_id": 11, "symptom_name": "Fatigue", "weight": 0.8, "is_primary": false}]}], "doctors": [{"id": 7, "name": "Dr. Ananya Menon", "qualification": "MBBS, MD (Dermatology)", "specialization": "Dermatologist", "experience_years": 9, "clinic_name": "MediGuide Skin Studio – Anna Nagar", "address": "88 2nd Avenue, Anna Nagar", "city": "Chennai", "state": "Tamil Nadu", "phone": "+91-44-0100-1003", "latitude": 13.0838, "longitude": 80.2113, "availability": "Mon–Sat 10:30–19:00", "consultation_type": "In-Person & Video"}, {"id": 1, "name": "Dr. Arjun Krishnan", "qualification": "MBBS, MD (Internal Medicine)", "specialization": "General Physician", "experience_years": 14, "clinic_name": "MediGuide Care Clinic – T. Nagar", "address": "14 Avenue, T. Nagar", "city": "Chennai", "state": "Tamil Nadu", "phone": "+91-44-0100-1001", "latitude": 13.0406, "longitude": 80.2329, "availability": "Mon–Sat 09:00–13:00, 17:00–20:00", "consultation_type": "In-Person & Video"}, {"id": 10, "name": "Dr. Karthikeya Rao", "qualification": "MBBS, MD, DM (Neurology)", "specialization": "Neurologist", "experience_years": 15, "clinic_name": "MediGuide Neuro Center – Velachery", "address": "45 Bypass Road, Velachery", "city": "Chennai", "state": "Tamil Nadu", "phone": "+91-44-0100-1004", "latitude": 12.9803, "longitude": 80.2168, "availability": "Mon–Fri 09:00–17:00", "consultation_type": "In-Person & Video"}, {"id": 4, "name": "Dr. Kavitha Raman", "qualification": "MBBS, MD, DM (Cardiology)", "specialization": "Cardiologist", "experience_years": 16, "clinic_name": "MediGuide Heart Care – Adyar", "address": "22 Park Road, Adyar", "city": "Chennai", "state": "Tamil Nadu", "phone": "+91-44-0100-1002", "latitude": 13.0, "longitude": 80.2565, "availability": "Mon–Fri 09:30–17:00", "consultation_type": "In-Person & Video"}, {"id": 15, "name": "Dr. Lakshmi Narayanan", "qualification": "MBBS, MD (Pediatrics)", "specialization": "Pediatrician", "experience_years": 13, "clinic_name": "MediGuide Kids Clinic – Guindy", "address": "11 Estate Road, Guindy", "city": "Chennai", "state": "Tamil Nadu", "phone": "+91-44-0100-1006", "latitude": 13.0079, "longitude": 80.2206, "availability": "Mon–Sun 09:30–13:30, 17:00–20:30", "consultation_type": "In-Person & Video"}, {"id": 12, "name": "Dr. Vikramaditya Nair", "qualification": "MBBS, MS (Orthopedics)", "specialization": "Orthopedic Specialist", "experience_years": 14, "clinic_name": "MediGuide Ortho Hub – Mylapore", "address": "19 Luz Street, Mylapore", "city": "Chennai", "state": "Tamil Nadu", "phone": "+91-44-0100-1005", "latitude": 13.0351, "longitude": 80.2607, "availability": "Mon–Sat 08:30–16:30", "consultation_type": "In-Person & Video"}, {"id": 25, "name": "ADHII", "qualification": "MBBS", "specialization": "General Physician", "experience_years": 5, "clinic_name": "GR HOSPITAL", "address": "MAIN ROAD VATHISHTACHERRY", "city": "MAYILLADUTHURAI", "state": "TAMIL NADU", "phone": "9751900000", "latitude": 13.0827, "longitude": 80.2707, "availability": "Mon-Sat 09:00-17:00", "consultation_type": "In-Person & Video"}, {"id": 21, "name": "Dr. Arvind Patel", "qualification": "MBBS, MS (Ophthalmology)", "specialization": "Ophthalmologist", "experience_years": 14, "clinic_name": "MediGuide Eye & ENT – Porur", "address": "7 Mount Road, Porur", "city": "Chennai", "state": "Tamil Nadu", "phone": "+91-44-0100-1008", "latitude": 13.0394, "longitude": 80.1553, "availability": "Mon–Sat 09:00–17:30", "consultation_type": "In-Person & Video"}, {"id": 16, "name": "Dr. Deepa Chandran", "qualification": "MBBS, DCH, DNB (Pediatrics)", "specialization": "Pediatrician", "experience_years": 9, "clinic_name": "MediGuide Family Clinic – Peelamedu", "address": "94 Avinashi Road, Peelamedu", "city": "Coimbatore", "state": "Tamil Nadu", "phone": "+91-422-0100-2002", "latitude": 11.0273, "longitude": 77.0041, "availability": "Mon–Sat 09:00–18:00", "consultation_type": "In-Person & Video"}, {"id": 11, "name": "Dr. Divya Sharma", "qualification": "MBBS, MD, DM (Neurology)", "specialization": "Neurologist", "experience_years": 10, "clinic_name": "MediGuide Polyclinic – Indiranagar", "address": "101 100ft Road, Indiranagar", "city": "Bengaluru", "state": "Karnataka", "phone": "+91-80-0100-6001", "latitude": 12.9716, "longitude": 77.64, "availability": "Mon–Sat 10:00–17:30", "consultation_type": "In-Person & Video"}, {"id": 24, "name": "Dr. Fathima Begum", "qualification": "MBBS, MS (ENT)", "specialization": "ENT Specialist", "experience_years": 9, "clinic_name": "MediGuide Medical – Edappally", "address": "25 Bypass, Edappally", "city": "Kochi", "state": "Kerala", "phone": "+91-484-0100-8001", "latitude": 10.0273, "longitude": 76.3125, "availability": "Mon–Sat 09:30–17:30", "consultation_type": "In-Person & Video"}, {"id": 20, "name": "Dr. Geetha Subramanian", "qualification": "MBBS, DLO, DNB (ENT)", "specialization": "ENT Specialist", "experience_years": 8, "clinic_name": "MediGuide Specialty – Anna Nagar Madurai", "address": "41 Lake View Road", "city": "Madurai", "state": "Tamil Nadu", "phone": "+91-452-0100-3002", "latitude": 9.9252, "longitude": 78.1186, "availability": "Mon–Sat 10:00–18:00", "consultation_type": "In-Person & Video"}, {"id": 14, "name": "Dr. Harish Gowda", "qualification": "MBBS, MS (Ortho)", "specialization": "Orthopedic Specialist", "experience_years": 9, "clinic_name": "MediGuide Kids & Ortho – Jayanagar", "address": "55 4th Block, Jayanagar", "city": "Bengaluru", "state": "Karnataka", "phone": "+91-80-0100-6002", "latitude": 12.9299, "longitude": 77.5838, "availability": "Mon–Sat 10:00–17:00", "consultation_type": "In-Person"}, {"id": 2, "name": "Dr. Meenakshi Sundaram", "qualification": "MBBS, DNB (Family Medicine)", "specialization": "General Physician", "experience_years": 10, "clinic_name": "MediGuide Care – RS Puram", "address": "31 DB Road, RS Puram", "city": "Coimbatore", "state": "Tamil Nadu", "phone": "+91-422-0100-2001", "latitude": 11.0081, "longitude": 76.949, "availability": "Mon–Sat 09:30–14:00, 16:30–19:30", "consultation_type": "In-Person & Video"}, {"id": 19, "name": "Dr. Mohan Raj", "qualification": "MBBS, MS (ENT)", "specialization": "ENT Specialist", "experience_years": 12, "clinic_name": "MediGuide Eye & ENT – Porur", "address": "7 Mount Road, Porur", "city": "Chennai", "state": "Tamil Nadu", "phone": "+91-44-0100-1008", "latitude": 13.037, "longitude": 80.1553, "availability": "Mon–Sat 09:30–19:00", "consultation_type": "In-Person & Video"}, {"id": 9, "name": "Dr. Nisha Kapoor", "qualification": "MBBS, MD (DVL)", "specialization": "Dermatologist", "experience_years": 13, "clinic_name": "MediGuide Eye & Skin – Koramangala", "address": "18 80ft Road, Koramangala", "city": "Bengaluru", "state": "Karnataka", "phone": "+91-80-0100-6003", "latitude": 12.9364, "longitude": 77.6257, "availability": "Mon–Sat 11:00–19:30", "consultation_type": "In-Person & Video"}, {"id": 23, "name": "Dr. Prakash Shetty", "qualification": "MBBS, MD (General Medicine)", "specialization": "General Physician", "experience_years": 16, "clinic_name": "MediGuide Health – KK Nagar", "address": "16 Main Road, KK Nagar", "city": "Madurai", "state": "Tamil Nadu", "phone": "+91-452-0100-3001", "latitude": 9.9306, "longitude": 78.1449, "availability": "Mon–Sat 09:00–18:00", "consultation_type": "In-Person & Video"}, {"id": 6, "name": "Dr. Priya Natarajan", "qualification": "MBBS, MD, DNB (Cardiology)", "specialization": "Cardiologist", "experience_years": 11, "clinic_name": "MediGuide Care Clinic – Bandra West", "address": "12 Linking Road, Bandra West", "city": "Mumbai", "state": "Maharashtra", "phone": "+91-22-0100-9001", "latitude": 19.0608, "longitude": 72.8295, "availability": "Mon–Sat 09:00–15:00", "consultation_type": "In-Person"}, {"id": 13, "name": "Dr. Rajeshwari Iyer", "qualification": "MBBS, D.Ortho, DNB", "specialization": "Orthopedic Specialist", "experience_years": 11, "clinic_name": "MediGuide Multi Clinic – Thillai Nagar", "address": "28 10th Cross, Thillai Nagar", "city": "Trichy", "state": "Tamil Nadu", "phone": "+91-431-0100-4001", "latitude": 10.8228, "longitude": 78.6869, "availability": "Mon–Sat 09:30–18:00", "consultation_type": "In-Person & Video"}, {"id": 17, "name": "Dr. Revathi Balan", "qualification": "MBBS, MS (OBG)", "specialization": "Gynecologist", "experience_years": 15, "clinic_name": "MediGuide Women's Wellness – Nungambakkam", "address": "53 High Road, Nungambakkam", "city": "Chennai", "state": "Tamil Nadu", "phone": "+91-44-0100-1007", "latitude": 13.0569, "longitude": 80.2437, "availability": "Mon–Sat 09:30–18:00", "consultation_type": "In-Person & Video"}, {"id": 3, "name": "Dr. Rohan Kulkarni", "qualification": "MBBS, MD (General Medicine)", "specialization": "General Physician", "experience_years": 8, "clinic_name": "MediGuide Polyclinic – Indiranagar", "address": "101 100ft Road, Indiranagar", "city": "Bengaluru", "state": "Karnataka", "phone": "+91-80-0100-6001", "latitude": 12.9728, "longitude": 77.64, "availability": "Mon–Sat 10:00–18:00", "consultation_type": "In-Person & Video"}, {"id": 22, "name": "Dr. Shalini Joseph", "qualification": "MBBS, DO, DNB (Ophthalmology)", "specialization": "Ophthalmologist", "experience_years": 10, "clinic_name": "MediGuide Eye & Skin – Koramangala", "address": "18 80ft Road, Koramangala", "city": "Bengaluru", "state": "Karnataka", "phone": "+91-80-0100-6003", "latitude": 12.934, "longitude": 77.6245, "availability": "Mon–Sat 10:00–18:30", "consultation_type": "In-Person & Video"}, {"id": 8, "name": "Dr. Siddharth Verma", "qualification": "MBBS, DDVL (Dermatology)", "specialization": "Dermatologist", "experience_years": 7, "clinic_name": "MediGuide Wellness – Gandhipuram", "address": "62 Cross Cut Road, Gandhipuram", "city": "Coimbatore", "state": "Tamil Nadu", "phone": "+91-422-0100-2003", "latitude": 11.0168, "longitude": 76.9686, "availability": "Mon–Fri 10:00–18:30", "consultation_type": "In-Person & Video"}, {"id": 18, "name": "Dr. Sneha Deshmukh", "qualification": "MBBS, DGO, DNB (OBG)", "specialization": "Gynecologist", "experience_years": 11, "clinic_name": "MediGuide Women's Care – Whitefield", "address": "39 ITPL Road, Whitefield", "city": "Bengaluru", "state": "Karnataka", "phone": "+91-80-0100-6004", "latitude": 12.971, "longitude": 77.7511, "availability": "Mon–Sat 10:00–19:00", "consultation_type": "In-Person & Video"}, {"id": 5, "name": "Dr. Suresh Babu", "qualification": "MBBS, MD, DM (Cardiology)", "specialization": "Cardiologist", "experience_years": 12, "clinic_name": "MediGuide Heart & Neuro – Banjara Hills", "address": "64 Road No 12, Banjara Hills", "city": "Hyderabad", "state": "Telangana", "phone": "+91-40-0100-7001", "latitude": 17.4156, "longitude": 78.4347, "availability": "Mon–Sat 10:00–16:30", "consultation_type": "In-Person & Video"}], "clinics": [{"id": 18, "name": "MediGuide Eye & Skin – Koramangala", "address": "18 80ft Road, Koramangala", "city": "Bengaluru", "state": "Karnataka", "postal_code": "560034", "phone": "+91-80-0100-6003", "latitude": 12.9352, "longitude": 77.6245, "opening_hours": "Mon–Sat 10:00–20:00", "specializations": "Ophthalmologist, Dermatologist"}, {"id": 17, "name": "MediGuide Kids & Ortho – Jayanagar", "address": "55 4th Block, Jayanagar", "city": "Bengaluru", "state": "Karnataka", "postal_code": "560011", "phone": "+91-80-0100-6002", "latitude": 12.9299, "longitude": 77.5838, "opening_hours": "Mon–Sat 09:00–20:00", "specializations": "Pediatrician, Orthopedic Specialist"}, {"id": 16, "name": "MediGuide Polyclinic – Indiranagar", "address": "101 100ft Road, Indiranagar", "city": "Bengaluru", "state": "Karnataka", "postal_code": "560038", "phone": "+91-80-0100-6001", "latitude": 12.9716, "longitude": 77.6412, "opening_hours": "Mon–Sat 08:30–21:00", "specializations": "General Physician, Cardiologist, Neurologist"}, {"id": 19, "name": "MediGuide Women's Care – Whitefield", "address": "39 ITPL Road, Whitefield", "city": "Bengaluru", "state": "Karnataka", "postal_code": "560066", "phone": "+91-80-0100-6004", "latitude": 12.9698, "longitude": 77.7499, "opening_hours": "Mon–Sat 09:00–19:30", "specializations": "Gynecologist, ENT Specialist"}, {"id": 1, "name": "MediGuide Care Clinic – T. Nagar", "address": "14 Avenue, T. Nagar", "city": "Chennai", "state": "Tamil Nadu", "postal_code": "600017", "phone": "+91-44-0100-1001", "latitude": 13.0418, "longitude": 80.2341, "opening_hours": "Mon–Sat 08:30–20:30", "specializations": "General Physician, Cardiologist, ENT Specialist"}, {"id": 8, "name": "MediGuide Eye & ENT – Porur", "address": "7 Mount Road, Porur", "city": "Chennai", "state": "Tamil Nadu", "postal_code": "600116", "phone": "+91-44-0100-1008", "latitude": 13.0382, "longitude": 80.1565, "opening_hours": "Mon–Sat 09:00–20:00", "specializations": "Ophthalmologist, ENT Specialist"}, {"id": 2, "name": "MediGuide Heart Care – Adyar", "address": "22 Park Road, Adyar", "city": "Chennai", "state": "Tamil Nadu", "postal_code": "600020", "phone": "+91-44-0100-1002", "latitude": 13.0012, "longitude": 80.2565, "opening_hours": "Mon–Sat 09:00–19:00", "specializations": "Cardiologist, General Physician"}, {"id": 6, "name": "MediGuide Kids Clinic – Guindy", "address": "11 Estate Road, Guindy", "city": "Chennai", "state": "Tamil Nadu", "postal_code": "600032", "phone": "+91-44-0100-1006", "latitude": 13.0067, "longitude": 80.2206, "opening_hours": "Mon–Sun 09:00–21:00", "specializations": "Pediatrician, General Physician"}, {"id": 4, "name": "MediGuide Neuro Center – Velachery", "address": "45 Bypass Road, Velachery", "city": "Chennai", "state": "Tamil Nadu", "postal_code": "600042", "phone": "+91-44-0100-1004", "latitude": 12.9815, "longitude": 80.218, "opening_hours": "Mon–Sat 09:00–18:30", "specializations": "Neurologist, Orthopedic Specialist"}, {"id": 5, "name": "MediGuide Ortho Hub – Mylapore", "address": "19 Luz Street, Mylapore", "city": "Chennai", "state": "Tamil Nadu", "postal_code": "600004", "phone": "+91-44-0100-1005", "latitude": 13.0339, "longitude": 80.2619, "opening_hours": "Mon–Sat 08:00–19:30", "specializations": "Orthopedic Specialist, General Physician"}, {"id": 3, "name": "MediGuide Skin Studio – Anna Nagar", "address": "88 2nd Avenue, Anna Nagar", "city": "Chennai", "state": "Tamil Nadu", "postal_code": "600040", "phone": "+91-44-0100-1003", "latitude": 13.085, "longitude": 80.2101, "opening_hours": "Mon–Sat 10:00–20:00", "specializations": "Dermatologist, Gynecologist"}, {"id": 7, "name": "MediGuide Women's Wellness – Nungambakkam", "address": "53 High Road, Nungambakkam", "city": "Chennai", "state": "Tamil Nadu", "postal_code": "600034", "phone": "+91-44-0100-1007", "latitude": 13.0569, "longitude": 80.2425, "opening_hours": "Mon–Sat 09:30–19:30", "specializations": "Gynecologist, Dermatologist"}, {"id": 9, "name": "MediGuide Care – RS Puram", "address": "31 DB Road, RS Puram", "city": "Coimbatore", "state": "Tamil Nadu", "postal_code": "641002", "phone": "+91-422-0100-2001", "latitude": 11.0081, "longitude": 76.9502, "opening_hours": "Mon–Sat 08:30–20:00", "specializations": "General Physician, Cardiologist, Orthopedic Specialist"}, {"id": 10, "name": "MediGuide Family Clinic – Peelamedu", "address": "94 Avinashi Road, Peelamedu", "city": "Coimbatore", "state": "Tamil Nadu", "postal_code": "641004", "phone": "+91-422-0100-2002", "latitude": 11.0285, "longitude": 77.0029, "opening_hours": "Mon–Sat 09:00–20:30", "specializations": "Pediatrician, ENT Specialist, Ophthalmologist"}, {"id": 11, "name": "MediGuide Wellness – Gandhipuram", "address": "62 Cross Cut Road, Gandhipuram", "city": "Coimbatore", "state": "Tamil Nadu", "postal_code": "641012", "phone": "+91-422-0100-2003", "latitude": 11.0168, "longitude": 76.9674, "opening_hours": "Mon–Sat 09:00–19:30", "specializations": "Dermatologist, Gynecologist, Neurologist"}, {"id": 20, "name": "MediGuide Heart & Neuro – Banjara Hills", "address": "64 Road No 12, Banjara Hills", "city": "Hyderabad", "state": "Telangana", "postal_code": "500034", "phone": "+91-40-0100-7001", "latitude": 17.4156, "longitude": 78.4347, "opening_hours": "Mon–Sat 09:00–20:00", "specializations": "Cardiologist, Neurologist"}, {"id": 21, "name": "MediGuide Medical – Edappally", "address": "25 Bypass, Edappally", "city": "Kochi", "state": "Kerala", "postal_code": "682024", "phone": "+91-484-0100-8001", "latitude": 10.0261, "longitude": 76.3125, "opening_hours": "Mon–Sat 08:30–20:00", "specializations": "General Physician, Orthopedic Specialist, ENT Specialist"}, {"id": 23, "name": "GR HOSPITAL", "address": "MAIN ROAD VATHISHTACHERRY", "city": "MAYILLADUTHURAI", "state": "TAMIL NADU", "postal_code": "609306", "phone": "9751900000", "latitude": 13.0827, "longitude": 80.2707, "opening_hours": "Mon-Sat 09:00-19:00", "specializations": "General Physician"}, {"id": 12, "name": "MediGuide Health – KK Nagar", "address": "16 Main Road, KK Nagar", "city": "Madurai", "state": "Tamil Nadu", "postal_code": "625020", "phone": "+91-452-0100-3001", "latitude": 9.9306, "longitude": 78.1449, "opening_hours": "Mon–Sat 08:30–20:00", "specializations": "General Physician, Cardiologist"}, {"id": 13, "name": "MediGuide Specialty – Anna Nagar Madurai", "address": "41 Lake View Road", "city": "Madurai", "state": "Tamil Nadu", "postal_code": "625020", "phone": "+91-452-0100-3002", "latitude": 9.9252, "longitude": 78.1198, "opening_hours": "Mon–Sat 09:00–19:00", "specializations": "ENT Specialist, Ophthalmologist, Pediatrician"}, {"id": 22, "name": "MediGuide Care Clinic – Bandra West", "address": "12 Linking Road, Bandra West", "city": "Mumbai", "state": "Maharashtra", "postal_code": "400050", "phone": "+91-22-0100-9001", "latitude": 19.0596, "longitude": 72.8295, "opening_hours": "Mon–Sat 09:00–20:30", "specializations": "General Physician, Cardiologist, Dermatologist"}, {"id": 15, "name": "MediGuide Care – Five Roads", "address": "70 Junction Road, Five Roads", "city": "Salem", "state": "Tamil Nadu", "postal_code": "636004", "phone": "+91-427-0100-5001", "latitude": 11.6745, "longitude": 78.1332, "opening_hours": "Mon–Sat 08:30–19:30", "specializations": "General Physician, Gynecologist, Dermatologist"}, {"id": 14, "name": "MediGuide Multi Clinic – Thillai Nagar", "address": "28 10th Cross, Thillai Nagar", "city": "Trichy", "state": "Tamil Nadu", "postal_code": "620018", "phone": "+91-431-0100-4001", "latitude": 10.824, "longitude": 78.6869, "opening_hours": "Mon–Sat 09:00–20:00", "specializations": "General Physician, Orthopedic Specialist, Neurologist"}]};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// Check if local Flask server is reachable
+fetch("http://127.0.0.1:5000/health").then(r => r.ok ? r.json() : Promise.reject()).then(() => {
+  const el = document.getElementById("serverStatus");
+  el.className = "badge bg-success-subtle text-success rounded-pill px-3 py-2";
+  el.textContent = "Flask Server Online";
+}).catch(() => {
+  const el = document.getElementById("serverStatus");
+  el.className = "badge bg-warning-subtle text-dark rounded-pill px-3 py-2";
+  el.textContent = "Standalone Mode";
+});
+
+// --- Symptom Checker ---
+const symCat = document.getElementById("symCat");
+DATA.cats.forEach(c => symCat.innerHTML += `<option value="${esc(c)}">${esc(c)}</option>`);
+const symGrid = document.getElementById("symGrid");
+symGrid.innerHTML = DATA.symptoms.map(s => `
+  <div class="col-sm-6 col-lg-4 sym-item" data-name="${esc(s.name.toLowerCase())}" data-kw="${esc(s.keywords)}" data-cat="${esc(s.category)}">
+    <input type="checkbox" class="d-none symptom-checkbox" id="s_${s.id}" value="${s.id}">
+    <label class="symptom-card" for="s_${s.id}">
+      <div class="fw-bold small">${esc(s.name)} ${s.is_red_flag ? '<i class="bi bi-exclamation-octagon-fill text-danger ms-1"></i>' : ''}</div>
+      <div class="text-muted" style="font-size:0.74rem;">${esc(s.category)}</div>
+    </label>
+  </div>`).join("");
+
+const filterSyms = () => {
+  const q = document.getElementById("symSearch").value.trim().toLowerCase();
+  const cat = symCat.value;
+  document.querySelectorAll(".sym-item").forEach(el => {
+    const okQ = !q || el.dataset.name.includes(q) || el.dataset.kw.includes(q);
+    const okC = !cat || el.dataset.cat === cat;
+    el.style.display = (okQ && okC) ? "" : "none";
+  });
+};
+document.getElementById("symSearch").addEventListener("input", filterSyms);
+symCat.addEventListener("change", filterSyms);
+const updateCount = () => document.getElementById("selCount").textContent = document.querySelectorAll(".symptom-checkbox:checked").length;
+symGrid.addEventListener("change", updateCount);
+document.getElementById("clearSymBtn").addEventListener("click", () => {
+  document.querySelectorAll(".symptom-checkbox").forEach(c => c.checked = false);
+  updateCount();
+  document.getElementById("symResults").innerHTML = "";
+});
+
+document.getElementById("analyzeBtn").addEventListener("click", () => {
+  const selIds = new Set(Array.from(document.querySelectorAll(".symptom-checkbox:checked")).map(c => Number(c.value)));
+  if (!selIds.size) { alert("Please select at least one symptom."); return; }
+  const selSyms = DATA.symptoms.filter(s => selIds.has(s.id));
+  const names = new Set(selSyms.map(s => s.name.toLowerCase()));
+  const sev = document.getElementById("sevInput").value;
+  const dur = Math.max(1, Number(document.getElementById("durInput").value) || 1);
+  const ageVal = document.getElementById("ageInput").value;
+  const age = ageVal !== "" ? Number(ageVal) : null;
+
+  const emg = (names.has("chest pain") && (names.has("breathing difficulty") || sev === "severe" || true)) && names.has("chest pain")
+    || (names.has("breathing difficulty") && (sev === "severe" || names.has("swelling")))
+    || (names.has("high blood pressure") && (names.has("chest pain") || names.has("dizziness") || (names.has("headache") && sev === "severe")))
+    || (age !== null && age < 2 && names.has("fever") && sev !== "mild");
+
+  const scored = DATA.conditions.map(c => {
+    const totalW = c.links.reduce((a, b) => a + b.weight, 0);
+    const matched = c.links.filter(l => selIds.has(l.symptom_id));
+    if (!matched.length || !totalW) return null;
+    const matchW = matched.reduce((a, b) => a + b.weight, 0);
+    const cov = matchW / totalW;
+    const prec = matched.length / selIds.size;
+    let base = (0.65 * cov + 0.35 * prec) * 100;
+    const hasPrim = matched.some(m => m.is_primary);
+    let sf = 1.0;
+    if (sev === "severe" && (matched.length >= 2 || hasPrim)) sf = ["moderate","severe","urgent"].includes(c.typical_severity) ? 1.06 : 1.01;
+    else if (sev === "mild" && ["severe","urgent"].includes(c.typical_severity)) sf = 0.95;
+    let df = dur >= 14 && ["moderate","severe"].includes(c.typical_severity) ? 1.03 : (dur >= 30 ? 1.02 : (dur === 1 ? 0.98 : 1.0));
+    const score = Math.round(Math.max(5.0, Math.min(96.0, base * sf * df)) * 10) / 10;
+    return { ...c, score, matched: matched.map(m => m.symptom_name) };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 6);
+
+  let out = "";
+  if (emg) {
+    out += `<div class="mg-emergency p-4 mb-3"><h5 class="text-danger mb-1"><i class="bi bi-exclamation-octagon-fill me-2"></i>Immediate Emergency Medical Guidance</h5><p class="small mb-0">Warning symptoms detected. Please call <strong>108 / 112</strong> or visit the nearest hospital emergency department immediately.</p></div>`;
+  }
+  const topSpec = scored[0]?.specialist || selSyms[0]?.specialist || "General Physician";
+  out += `<div class="alert alert-info small"><strong>Not a Diagnosis:</strong> Values below are <strong>Symptom Match Scores (%)</strong> reflecting overlap only. Suggested Specialist: <strong>${esc(topSpec)}</strong></div>`;
+  out += scored.map(r => `
+    <div class="border rounded-3 p-3 mb-2 bg-white">
+      <div class="d-flex justify-content-between"><strong>${esc(r.name)}</strong><strong class="${r.is_emergency_risk ? 'text-danger' : 'text-primary'}">${r.score.toFixed(1)}% Match</strong></div>
+      <div class="mg-progress my-2"><div class="mg-progress-bar ${r.is_emergency_risk ? 'urgent' : ''}" style="width:${r.score}%"></div></div>
+      <div class="small text-muted mb-1">Matching: ${r.matched.map(esc).join(", ")}</div>
+      <div class="small">${esc(r.next_steps)}</div>
+    </div>`).join("");
+  document.getElementById("symResults").innerHTML = out;
+});
+
+// --- Doctors Map ---
+const docSpec = document.getElementById("docSpec");
+const docCity = document.getElementById("docCity");
+DATA.specs.forEach(s => docSpec.innerHTML += `<option value="${esc(s.name)}">${esc(s.name)}</option>`);
+[...new Set(DATA.clinics.map(c => c.city))].sort().forEach(c => docCity.innerHTML += `<option value="${esc(c)}">${esc(c)}</option>`);
+const map = L.map("map").setView([12.97, 79.1], 6);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+const layer = L.layerGroup().addTo(map);
+let uPos = null;
+const haversine = (a,b,c,d) => {
+  const R=6371, p=Math.PI/180, dLat=(c-a)*p, dLon=(d-b)*p;
+  const h=Math.sin(dLat/2)**2 + Math.cos(a*p)*Math.cos(c*p)*Math.sin(dLon/2)**2;
+  return (2*R*Math.atan2(Math.sqrt(h), Math.sqrt(1-h))).toFixed(1);
+};
+function renderDoctors() {
+  const sp = docSpec.value, city = docCity.value;
+  let list = DATA.doctors.filter(d => (!sp || d.specialization === sp) && (!city || d.city === city))
+    .map(d => ({ ...d, dist: uPos ? Number(haversine(uPos.lat, uPos.lng, d.latitude, d.longitude)) : null }));
+  if (uPos) list.sort((a,b) => a.dist - b.dist);
+  layer.clearLayers();
+  const pts = [];
+  if (uPos) {
+    pts.push([uPos.lat, uPos.lng]);
+    L.circleMarker([uPos.lat, uPos.lng], {radius:8,color:"#059669",fillOpacity:0.9}).bindPopup("Your Location").addTo(layer);
+  }
+  list.forEach(d => {
+    pts.push([d.latitude, d.longitude]);
+    L.marker([d.latitude, d.longitude]).bindPopup(`<strong>${esc(d.name)}</strong><br>${esc(d.specialization)}<br>${esc(d.clinic_name)}`).addTo(layer);
+  });
+  if (pts.length) map.fitBounds(pts, {padding:[25,25], maxZoom:12});
+  document.getElementById("docCards").innerHTML = list.slice(0, 9).map(d => `
+    <div class="col-md-6 col-lg-4">
+      <div class="mg-card p-3 h-100 d-flex flex-column">
+        <h6 class="mb-0">${esc(d.name)}</h6>
+        <div class="small text-primary fw-semibold mb-1">${esc(d.specialization)}</div>
+        <div class="small text-muted flex-grow-1">
+          <div>${esc(d.qualification)} • ${d.experience_years} yrs</div>
+          <div><i class="bi bi-hospital me-1"></i>${esc(d.clinic_name)} (${esc(d.city)})</div>
+          ${d.dist !== null ? `<div class="text-success fw-semibold mt-1">${d.dist} km away</div>` : ""}
+        </div>
+        <div class="d-flex gap-2 mt-2">
+          <a class="btn btn-sm btn-mg-primary flex-fill" href="http://127.0.0.1:5000/appointments/book?doctor_id=${d.id}">Book</a>
+          <a class="btn btn-sm btn-outline-primary flex-fill" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${d.latitude},${d.longitude}">Directions</a>
+        </div>
+      </div>
+    </div>`).join("");
+}
+docSpec.addEventListener("change", renderDoctors);
+docCity.addEventListener("change", renderDoctors);
+document.getElementById("geoBtn").addEventListener("click", () => {
+  navigator.geolocation?.getCurrentPosition(p => { uPos = {lat:p.coords.latitude, lng:p.coords.longitude}; renderDoctors(); });
+});
+renderDoctors();
+
+// --- Bilingual Chatbot ---
+const chatBox = document.getElementById("chatBox");
+function replyFor(msg, pref) {
+  const isTa = pref === "ta" || (pref === "auto" && /[\u0B80-\u0BFF]/.test(msg));
+  const lo = msg.toLowerCase();
+  const emg = ["chest pain","heart attack","breathing difficulty","can't breathe","unconscious","stroke","நெஞ்சு வலி","மூச்சுத் திணறல்","மயக்கம்","மாரடைப்பு"].some(k => lo.includes(k) || msg.includes(k));
+  if (emg) return { emg: true, ta: isTa, text: isTa ? "⚠️ அவசர எச்சரிக்கை: உடனடியாக 108 / 112 அழைக்கவும் அல்லது அருகிலுள்ள அவசர சிகிச்சைப் பிரிவிற்கு செல்லவும்." : "⚠️ EMERGENCY: Please call 108 / 112 or go to the nearest hospital emergency department immediately." };
+  if (["prescribe","dosage","which tablet","which medicine","மருந்து எழுது","மாத்திரை"].some(k => lo.includes(k) || msg.includes(k))) return { emg: false, ta: isTa, text: isTa ? "நான் மருந்துகளைப் பரிந்துரைக்க முடியாது. பாதுகாப்பான சிகிச்சைக்காக தகுதிவாய்ந்த மருத்துவரை அணுகவும்." : "I cannot prescribe medications or dosages. Please consult a qualified doctor." };
+  if (lo.includes("fever") || msg.includes("காய்ச்சல்")) return { emg: false, ta: isTa, text: isTa ? "ஓய்வு மற்றும் நீர்ச்சத்து எடுத்துக்கொள்ளவும். காய்ச்சல் 3 நாட்களுக்கு மேல் நீடித்தால் பொது மருத்துவரை அணுகவும்." : "Rest, stay hydrated, and monitor temperature. Consult a General Physician if fever lasts >3 days or worsens." };
+  if (lo.includes("specialist") || msg.includes("நிபுணர்")) return { emg: false, ta: isTa, text: isTa ? "பொது: General Physician | இதயம்: Cardiologist | தோல்: Dermatologist | நரம்பு: Neurologist | எலும்பு: Orthopedic | கண்: Ophthalmologist | ENT: ENT Specialist" : "General: General Physician | Heart: Cardiologist | Skin: Dermatologist | Brain/Nerves: Neurologist | Bones/Joints: Orthopedic | ENT: ENT Specialist | Eyes: Ophthalmologist" };
+  return { emg: false, ta: isTa, text: isTa ? "உங்கள் கேள்விக்கு நன்றி. பொது உடல்நலத் தகவல்களுக்கு உதவ முடியும். விரிவான ஆய்வுக்கு Symptom Checker பயன்படுத்தவும்." : "Thanks for asking! Use the Symptom Checker above for Symptom Match Scores or launch the full Flask app for lab report parsing and saved history." };
+}
+function sendChat(text) {
+  const msg = text.trim(); if (!msg) return;
+  chatBox.innerHTML += `<div class="bubble user">${esc(msg)}</div>`;
+  const r = replyFor(msg, document.getElementById("chatLang").value);
+  chatBox.innerHTML += `<div class="bubble bot ${r.emg ? 'emg' : ''}">${esc(r.text)}</div>`;
+  chatBox.scrollTop = chatBox.scrollHeight;
+  if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(r.text.replace("⚠️","")); u.lang = r.ta ? "ta-IN" : "en-IN"; speechSynthesis.speak(u); }
+}
+document.getElementById("chatForm").addEventListener("submit", e => { e.preventDefault(); const i = document.getElementById("chatInput"); sendChat(i.value); i.value = ""; });
+document.querySelectorAll(".qp").forEach(b => b.addEventListener("click", () => sendChat(b.dataset.q)));
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { document.getElementById("micBtn").disabled = true; document.getElementById("voiceNote").textContent = "Speech recognition unavailable in this browser — use text input."; }
+else {
+  const rec = new SR();
+  rec.onresult = e => sendChat(e.results[0][0].transcript);
+  document.getElementById("micBtn").addEventListener("click", () => { rec.lang = document.getElementById("chatLang").value === "ta" ? "ta-IN" : "en-IN"; rec.start(); });
+}
+</script>
+</body>
+</html>
